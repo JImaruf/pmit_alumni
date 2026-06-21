@@ -136,6 +136,14 @@ Future<void> toggleLike({
     await supabase.from(K.posts).update({'comment_count': count}).eq('id', postId);
   }
 
+  // ── Delete post (Admin) ───────────────────────────────────
+
+  Future<void> deletePost(String postId) async {
+    await supabase.from(K.comments).delete().eq('post_id', postId);
+    await supabase.from(K.likes).delete().eq('post_id', postId);
+    await supabase.from(K.posts).delete().eq('id', postId);
+  }
+
   // ── Upload post image ─────────────────────────────────────
 
   Future<String> _uploadPostImage(String userId, File file) async {

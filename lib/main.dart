@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'core/theme/app_theme.dart';
 import 'data/providers/providers.dart';
+import 'features/admin/admin_shell.dart';
 import 'features/auth/screens/login_screen.dart';
 import 'home_shell.dart';
 
@@ -54,7 +55,11 @@ class _Root extends ConsumerWidget {
         body: Center(child: CircularProgressIndicator()),
       ),
       error: (_, __) => const LoginScreen(),
-      data: (user) => user != null ? const HomeShell() : const LoginScreen(),
+      data: (user) {
+        if (user == null) return const LoginScreen();
+        if (user.isAdmin)  return const AdminShell();
+        return const HomeShell();
+      },
     );
   }
 }

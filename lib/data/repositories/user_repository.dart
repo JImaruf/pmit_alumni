@@ -42,4 +42,47 @@ class UserRepository {
     await supabase.from(K.profiles).update({'avatar_url': url}).eq('id', uid);
     return url;
   }
+
+  // ── Admin methods ──────────────────────────────────────────────────
+
+  /// Returns all users with status = 'pending'
+  Future<List<UserModel>> fetchPendingUsers() async {
+    final data = await supabase
+        .from(K.profiles)
+        .select()
+        .eq('status', 'pending')
+        .order('created_at', ascending: true);
+    return (data as List).map((e) => UserModel.fromMap(e as Map<String, dynamic>)).toList();
+  }
+
+  /// Streams pending users in real-time
+  Stream<List<UserModel>> streamPendingUsers() =>
+      supabase.from(K.profiles).stream(primaryKey: ['id'])
+          .eq('status', 'pending')
+          .order('created_at', ascending: true)
+          .map((d) => d.map((e) => UserModel.fromMap(e)).toList());
+
+  /// Streams all non-admin users (approved + rejected)
+  Stream<List<UserModel>> streamAllGeneralUsers() =>
+      supabase.from(K.profiles).stream(primaryKey: ['id'])
+          .eq('is_admin', false)
+          .order('created_at', ascending: false)
+          .map((d) => d.map((e) => UserModel.fromMap(e)).toList());
+
+  Future<void> approveUser(String uid) async {
+    await supabase.from(K.profiles).update({'status': 'approved'}).eq('id', uid);
+  }
+
+  Future<void> rejectUser(String uid) async {
+    await supabase.from(K.profiles).update({'status': 'rejected'}).eq('id', uid);
+  }
+
+  /// Deletes the user's profile row and all their posts.
+  /// Their Supabase Auth account remains but they cannot log in.
+  Future<void> deleteUser(String uid) async {
+    // Delete their posts first
+    await supabase.from(K.posts).delete().eq('author_id', uid);
+    // Delete profile row
+    await supabase.from(K.profiles).delete().eq('id', uid);
+  }
 }

@@ -24,7 +24,7 @@ class _State extends ConsumerState<SignupScreen> {
   final _confirm = TextEditingController();
 
   String _batch = K.batches.first;
-  bool _obs = true, _loading = false;
+  bool _obs = true, _loading = false, _registered = false;
   String? _err;
   ParsedRollId? _parsed;
 
@@ -42,33 +42,27 @@ class _State extends ConsumerState<SignupScreen> {
 
   Future<void> _submit() async {
     log('Signup submit started');
-    log('Name=${_name.text}, Email=${_email.text}, Batch=$_batch, Roll=${_roll.text}, Mobile=${_mobile.text}');
     if (_name.text.isEmpty || _email.text.isEmpty || _pass.text.isEmpty) {
-      log('Signup validation failed: missing required fields');
       setState(() => _err = 'Please fill in required fields.'); return;
     }
     if (_pass.text != _confirm.text) {
-      log('Signup validation failed: passwords do not match');
       setState(() => _err = 'Passwords do not match.'); return;
     }
     if (_pass.text.length < 6) {
-      log('Signup validation failed: password too short');
       setState(() => _err = 'Password must be at least 6 characters.'); return;
     }
     setState(() { _loading = true; _err = null; });
-    log('Calling authProvider.signUp');
-    final err = await ref.read(authProvider.notifier).signUp(
+    final result = await ref.read(authProvider.notifier).signUp(
       name: _name.text, email: _email.text, password: _pass.text,
       batch: _batch,
       rollId: _roll.text.isEmpty ? null : _roll.text,
       mobile: _mobile.text.isEmpty ? null : _mobile.text,
     );
-    log('Signup returned err=$err');
     if (mounted) {
-      setState(() { _loading = false; _err = err; });
-      if (err == null) {
-        log('Signup succeeded, closing signup screen');
-        Navigator.pop(context);
+      if (result == 'SIGNUP_PENDING') {
+        setState(() { _loading = false; _registered = true; _err = null; });
+      } else {
+        setState(() { _loading = false; _err = result; });
       }
     }
   }
@@ -81,7 +75,10 @@ class _State extends ConsumerState<SignupScreen> {
   );
 
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) {
+    // Show pending approval success screen after registration
+    if (_registered) return _PendingApprovalSuccess(onGoLogin: () => Navigator.pop(context));
+    return Scaffold(
     body: SafeArea(child: Stack(children: [
       SingleChildScrollView(
         padding: const EdgeInsets.symmetric(horizontal: 24),
@@ -158,4 +155,66 @@ class _State extends ConsumerState<SignupScreen> {
       if (_loading) Container(color: Colors.white38, child: const Center(child: CircularProgressIndicator())),
     ])),
   );
+  }
+}
+
+// ── Pending approval success widget ──────────────────────────────
+
+class _PendingApprovalSuccess extends StatelessWidget {
+  final VoidCallback onGoLogin;
+  const _PendingApprovalSuccess({required this.onGoLogin});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 32),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Container(
+                width: 100, height: 100,
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFFFFF8E1), Color(0xFFFFECB3)],
+                    begin: Alignment.topLeft, end: Alignment.bottomRight,
+                  ),
+                  shape: BoxShape.circle,
+                  border: Border.all(color: const Color(0xFFFFD54F), width: 2),
+                ),
+                child: const Icon(Icons.hourglass_top_rounded,
+                    color: Color(0xFFF57F17), size: 48),
+              ),
+              const SizedBox(height: 28),
+              const Text('Registration Successful!',
+                  style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: Color(0xFF1A1A2E)),
+                  textAlign: TextAlign.center),
+              const SizedBox(height: 12),
+              const Text(
+                'Your account is pending admin approval.\nYou will be able to log in once the admin approves your request.',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 14, color: Color(0xFF6B7280), height: 1.6),
+              ),
+              const SizedBox(height: 36),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton(
+                  onPressed: onGoLogin,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF2563EB),
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                    elevation: 0,
+                  ),
+                  child: const Text('Go to Login', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }

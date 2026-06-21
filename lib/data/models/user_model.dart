@@ -15,6 +15,8 @@ class UserModel {
   final int colorIndex;
   final List<String> skills;
   final DateTime createdAt;
+  final bool isAdmin;
+  final String status; // 'pending' | 'approved' | 'rejected'
 
   const UserModel({
     required this.id, required this.name, required this.email,
@@ -22,7 +24,11 @@ class UserModel {
     this.company, this.role, this.bio, this.mobile,
     this.avatarUrl, this.colorIndex = 3,
     this.skills = const [], required this.createdAt,
+    this.isAdmin = false, this.status = 'approved',
   });
+
+  bool get isPending  => status == 'pending';
+  bool get isApproved => status == 'approved';
 
   Color get color => AppColors.avatarColors[colorIndex % AppColors.avatarColors.length];
 
@@ -46,6 +52,8 @@ class UserModel {
     colorIndex: (m['color_index'] as int?) ?? 3,
     skills:     List<String>.from((m['skills'] as List?) ?? []),
     createdAt:  DateTime.parse((m['created_at'] as String?) ?? DateTime.now().toIso8601String()),
+    isAdmin:    (m['is_admin']   as bool?) ?? false,
+    status:     (m['status']     as String?) ?? 'approved',
   );
 
   Map<String, dynamic> toMap() => {
@@ -53,12 +61,14 @@ class UserModel {
     'roll_id': rollId, 'batch': batch, 'company': company,
     'role': role, 'bio': bio, 'mobile': mobile,
     'avatar_url': avatarUrl, 'color_index': colorIndex, 'skills': skills,
+    'is_admin': isAdmin, 'status': status,
   };
 
   UserModel copyWith({
     String? name, String? email, String? rollId, String? batch,
     String? company, String? role, String? bio, String? mobile,
     String? avatarUrl, int? colorIndex, List<String>? skills,
+    bool? isAdmin, String? status,
   }) => UserModel(
     id: id, createdAt: createdAt,
     name:       name       ?? this.name,
@@ -72,5 +82,7 @@ class UserModel {
     avatarUrl:  avatarUrl  ?? this.avatarUrl,
     colorIndex: colorIndex ?? this.colorIndex,
     skills:     skills     ?? this.skills,
+    isAdmin:    isAdmin    ?? this.isAdmin,
+    status:     status     ?? this.status,
   );
 }

@@ -14,15 +14,15 @@ class AuthRepository {
     required String password, required String batch,
     String? rollId, String? mobile,
   }) async {
-    final trimmedEmail = email.trim();
-    final trimmedName = name.trim();
-    final trimmedRoll = rollId?.trim();
+    final trimmedEmail  = email.trim();
+    final trimmedName   = name.trim();
+    final trimmedRoll   = rollId?.trim();
     final trimmedMobile = mobile?.trim();
     final res = await supabase.auth.signUp(
       email: trimmedEmail, password: password,
       data: {'name': trimmedName},
     );
-    log('AuthRepository.signUp response user=${res.user}, ');
+    log('AuthRepository.signUp response user=${res.user}');
     if (res.user == null) throw Exception('Sign up failed. Response user is null.');
     final uid = res.user!.id;
     final ci  = DateTime.now().millisecond % 6;
@@ -31,13 +31,20 @@ class AuthRepository {
       'roll_id': trimmedRoll?.isEmpty == true ? null : trimmedRoll,
       'batch': batch, 'color_index': ci, 'skills': <String>[],
       'mobile': trimmedMobile?.isEmpty == true ? null : trimmedMobile,
+      'status': 'pending',   // ← new users start as pending
+      'is_admin': false,
     };
     log('AuthRepository.signUp upserting profile row=$row');
     await supabase.from(K.profiles).upsert(row);
-    log('AuthRepository.signUp succeeded for uid=$uid');
-    return UserModel(id: uid, name: trimmedName, email: trimmedEmail,
-        rollId: trimmedRoll, batch: batch, mobile: trimmedMobile,
-        colorIndex: ci, createdAt: DateTime.now());
+    // Sign out immediately so pending user can't access the app
+    await supabase.auth.signOut();
+    log('AuthRepository.signUp succeeded for uid=$uid, status=pending');
+    return UserModel(
+      id: uid, name: trimmedName, email: trimmedEmail,
+      rollId: trimmedRoll, batch: batch, mobile: trimmedMobile,
+      colorIndex: ci, createdAt: DateTime.now(),
+      status: 'pending',
+    );
   }
 
   Future<UserModel> signIn({required String email, required String password}) async {
@@ -45,7 +52,21 @@ class AuthRepository {
         email: email.trim(), password: password);
     if (res.user == null) throw Exception('Login failed.');
     final row = await supabase.from(K.profiles).select().eq('id', res.user!.id).single();
-    return UserModel.fromMap(row);
+    final user = UserModel.fromMap(row);
+
+    // Admin can always log in
+    if (user.isAdmin) return user;
+
+    // Check approval status for general users
+    if (user.status == 'pending') {
+      await supabase.auth.signOut();
+      throw Exception('PENDING_APPROVAL');
+    }
+    if (user.status == 'rejected') {
+      await supabase.auth.signOut();
+      throw Exception('ACCOUNT_REJECTED');
+    }
+    return user;
   }
 
   Future<void> signOut() => supabase.auth.signOut();
@@ -55,7 +76,14 @@ class AuthRepository {
     if (uid == null) return null;
     try {
       final row = await supabase.from(K.profiles).select().eq('id', uid).single();
-      return UserModel.fromMap(row);
+      final user = UserModel.fromMap(row);
+      // If session lingered for a pending/rejected user, sign them out
+      if (!user.isAdmin && user.status != 'approved') {
+        await supabase.auth.signOut();
+        return null;
+      }
+      return user;
     } catch (_) { return null; }
   }
 }
+
