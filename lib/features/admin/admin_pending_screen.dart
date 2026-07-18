@@ -23,20 +23,8 @@ class _AdminPendingScreenState extends ConsumerState<AdminPendingScreen> {
     super.dispose();
   }
 
-  List<UserModel> _filter(List<UserModel> users) {
-    final q = _query.trim().toLowerCase();
-    if (q.isEmpty) return users;
-    return users.where((u) {
-      return u.name.toLowerCase().contains(q) ||
-          u.batch.toLowerCase().contains(q) ||
-          (u.rollId?.toLowerCase().contains(q) ?? false);
-    }).toList();
-  }
-
   @override
   Widget build(BuildContext context) {
-    final pendingAsync = ref.watch(pendingUsersProvider);
-
     return SafeArea(
       child: Column(children: [
         const AdminHeader(
@@ -48,40 +36,80 @@ class _AdminPendingScreenState extends ConsumerState<AdminPendingScreen> {
         AdminSearchBar(
           controller: _searchCtrl,
           hint: 'Search by name, batch or roll ID…',
-          onChanged: (v) => setState(() => _query = v),
+          onChanged: (v) => setState(() => _query = v.trim()),
         ),
         Expanded(
-          child: pendingAsync.when(
-            loading: () => const Center(child: CircularProgressIndicator()),
-            error: (e, _) => Center(child: Text('Error: $e', style: T.small)),
-            data: (users) {
-              final filtered = _filter(users);
-              if (users.isEmpty) {
-                return const AdminEmptyState(
+          child: _query.isEmpty
+              ? _StreamBody(query: _query)
+              : _SearchBody(query: _query),
+        ),
+      ]),
+    );
+  }
+}
+
+// ── Stream body (no query — real-time updates) ────────────────────
+
+class _StreamBody extends ConsumerWidget {
+  final String query;
+  const _StreamBody({required this.query});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final pendingAsync = ref.watch(pendingUsersProvider);
+    return pendingAsync.when(
+      loading: () => const Center(child: CircularProgressIndicator()),
+      error: (e, _) => Center(child: Text('Error: $e', style: T.small)),
+      data: (users) => users.isEmpty
+          ? RefreshIndicator(
+              onRefresh: () async => ref.invalidate(pendingUsersProvider),
+              child: ListView(children: const [
+                AdminEmptyState(
                   icon: Icons.check_circle_outline_rounded,
                   color: Colors.green,
                   title: 'All caught up!',
                   subtitle: 'No pending registrations at the moment.',
-                );
-              }
-              if (filtered.isEmpty) {
-                return AdminEmptyState(
-                  icon: Icons.search_off_rounded,
-                  color: AppColors.textMuted,
-                  title: 'No results',
-                  subtitle: 'No pending users match "$_query".',
-                );
-              }
-              return ListView.separated(
+                ),
+              ]),
+            )
+          : RefreshIndicator(
+              onRefresh: () async => ref.invalidate(pendingUsersProvider),
+              child: ListView.separated(
                 padding: const EdgeInsets.all(16),
-                itemCount: filtered.length,
+                itemCount: users.length,
                 separatorBuilder: (_, __) => const SizedBox(height: 12),
-                itemBuilder: (_, i) => _PendingUserCard(user: filtered[i]),
-              );
-            },
-          ),
-        ),
-      ]),
+                itemBuilder: (_, i) => _PendingUserCard(user: users[i]),
+              ),
+            ),
+    );
+  }
+}
+
+// ── Search body (query active — one-time server-side fetch) ───────
+
+class _SearchBody extends ConsumerWidget {
+  final String query;
+  const _SearchBody({required this.query});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final searchAsync = ref.watch(pendingSearchProvider(query));
+    return searchAsync.when(
+      loading: () => const Center(child: CircularProgressIndicator()),
+      error: (e, _) => Center(child: Text('Error: $e', style: T.small)),
+      data: (users) => users.isEmpty
+          ? AdminEmptyState(
+              icon: Icons.search_off_rounded,
+              color: AppColors.textMuted,
+              title: 'No results',
+              subtitle: 'No pending users match "$query".',
+            )
+          : ListView.separated(
+              padding: const EdgeInsets.all(16),
+              itemCount: users.length,
+              separatorBuilder: (_, __) => const SizedBox(height: 12),
+              itemBuilder: (_, i) => _PendingUserCard(user: users[i]),
+            ),
     );
   }
 }
@@ -107,8 +135,8 @@ class _PendingUserCardState extends ConsumerState<_PendingUserCard> {
       } else {
         await repo.rejectUser(widget.user.id);
       }
+      // Stream auto-refreshes; also trigger refresh on the paginated users list
       ref.invalidate(pendingUsersProvider);
-      ref.invalidate(allGeneralUsersProvider);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text(approve
@@ -138,7 +166,7 @@ class _PendingUserCardState extends ConsumerState<_PendingUserCard> {
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: const Color(0xFFFFD54F), width: 1.5),
         boxShadow: [BoxShadow(
-            color: AppColors.primary.withOpacity(0.06),
+            color: AppColors.primary.withValues(alpha: 0.06),
             blurRadius: 8, offset: const Offset(0, 2))],
       ),
       padding: const EdgeInsets.all(16),
@@ -227,7 +255,7 @@ class _StatusChip extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
     decoration: BoxDecoration(
-      color: color.withOpacity(0.1),
+      color: color.withValues(alpha: 0.1),
       borderRadius: BorderRadius.circular(20),
     ),
     child: Text(label, style: T.caption.copyWith(

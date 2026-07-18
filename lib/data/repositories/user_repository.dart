@@ -25,6 +25,7 @@ class UserRepository {
         u.name.toLowerCase().contains(ql) ||
         (u.company?.toLowerCase().contains(ql) ?? false) ||
         (u.role?.toLowerCase().contains(ql) ?? false) ||
+        (u.rollId?.toLowerCase().contains(ql) ?? false) ||
         u.batch.toLowerCase().contains(ql)).toList();
   }
 
@@ -68,6 +69,49 @@ class UserRepository {
           .eq('is_admin', false)
           .order('created_at', ascending: false)
           .map((d) => d.map((e) => UserModel.fromMap(e)).toList());
+
+  /// Paginated fetch of non-admin users with optional server-side ilike search.
+  /// Page is 0-indexed; pageSize rows are returned per call.
+  Future<List<UserModel>> fetchAllGeneralUsersPaged({
+    required int page,
+    int pageSize = 20,
+    String? query,
+  }) async {
+    final offset = page * pageSize;
+    final end    = offset + pageSize - 1;
+    final q = query?.trim();
+    dynamic data;
+    if (q != null && q.isNotEmpty) {
+      data = await supabase
+          .from(K.profiles)
+          .select()
+          .eq('is_admin', false)
+          .or('name.ilike.%$q%,batch.ilike.%$q%,roll_id.ilike.%$q%')
+          .order('created_at', ascending: false)
+          .range(offset, end);
+    } else {
+      data = await supabase
+          .from(K.profiles)
+          .select()
+          .eq('is_admin', false)
+          .order('created_at', ascending: false)
+          .range(offset, end);
+    }
+    return (data as List).map((e) => UserModel.fromMap(e as Map<String, dynamic>)).toList();
+  }
+
+  /// Server-side ilike search over pending users (used when search bar is active).
+  Future<List<UserModel>> fetchPendingUsersSearch(String query) async {
+    final q = query.trim();
+    if (q.isEmpty) return fetchPendingUsers();
+    final data = await supabase
+        .from(K.profiles)
+        .select()
+        .eq('status', 'pending')
+        .or('name.ilike.%$q%,batch.ilike.%$q%,roll_id.ilike.%$q%')
+        .order('created_at', ascending: true);
+    return (data as List).map((e) => UserModel.fromMap(e as Map<String, dynamic>)).toList();
+  }
 
   Future<void> approveUser(String uid) async {
     await supabase.from(K.profiles).update({'status': 'approved'}).eq('id', uid);

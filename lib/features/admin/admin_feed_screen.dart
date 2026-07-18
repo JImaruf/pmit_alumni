@@ -18,27 +18,34 @@ class AdminFeedScreen extends ConsumerStatefulWidget {
 
 class _AdminFeedScreenState extends ConsumerState<AdminFeedScreen> {
   final _searchCtrl = TextEditingController();
-  String _query = '';
+  final _scrollCtrl = ScrollController();
+
+  @override
+  void initState() {
+    super.initState();
+    _scrollCtrl.addListener(_onScroll);
+  }
+
+  void _onScroll() {
+    final pos = _scrollCtrl.position;
+    final me = ref.read(meProvider);
+    if (me == null) return;
+    if (pos.pixels >= pos.maxScrollExtent - 300) {
+      ref.read(adminFeedProvider(me.id).notifier).loadMore();
+    }
+  }
 
   @override
   void dispose() {
     _searchCtrl.dispose();
+    _scrollCtrl.dispose();
     super.dispose();
-  }
-
-  List<PostModel> _filter(List<PostModel> posts) {
-    final q = _query.trim().toLowerCase();
-    if (q.isEmpty) return posts;
-    return posts.where((p) {
-      return p.authorName.toLowerCase().contains(q) ||
-          p.authorBatch.toLowerCase().contains(q);
-    }).toList();
   }
 
   @override
   Widget build(BuildContext context) {
     final me = ref.watch(meProvider)!;
-    final postsAsync = ref.watch(postsProvider(me.id));
+    final state = ref.watch(adminFeedProvider(me.id));
 
     return SafeArea(
       child: Column(children: [
@@ -51,43 +58,87 @@ class _AdminFeedScreenState extends ConsumerState<AdminFeedScreen> {
         AdminSearchBar(
           controller: _searchCtrl,
           hint: 'Search by author name or batch…',
-          onChanged: (v) => setState(() => _query = v),
+          onChanged: (v) =>
+              ref.read(adminFeedProvider(me.id).notifier).search(v),
         ),
-        Expanded(
-          child: postsAsync.when(
-            loading: () => const Center(child: CircularProgressIndicator()),
-            error: (e, _) => Center(child: Text('Error: $e', style: T.small)),
-            data: (posts) {
-              final filtered = _filter(posts);
-              if (posts.isEmpty) {
-                return const AdminEmptyState(
-                  icon: Icons.dynamic_feed_outlined,
-                  color: AppColors.textMuted,
-                  title: 'No Posts',
-                  subtitle: 'No posts in the feed yet.',
-                );
-              }
-              if (filtered.isEmpty) {
-                return AdminEmptyState(
-                  icon: Icons.search_off_rounded,
-                  color: AppColors.textMuted,
-                  title: 'No results',
-                  subtitle: 'No posts match "$_query".',
-                );
-              }
-              return RefreshIndicator(
-                onRefresh: () async => ref.refresh(postsProvider(me.id)),
-                child: ListView.separated(
-                  padding: const EdgeInsets.all(14),
-                  itemCount: filtered.length,
-                  separatorBuilder: (_, __) => const SizedBox(height: 12),
-                  itemBuilder: (_, i) => _AdminPostCard(post: filtered[i], me: me),
+        Expanded(child: _buildBody(me, state)),
+      ]),
+    );
+  }
+
+  Widget _buildBody(UserModel me, FeedPaginatedState state) {
+    if (state.isLoading) {
+      return const Center(child: CircularProgressIndicator());
+    }
+
+    if (state.error != null && state.items.isEmpty) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            const Icon(Icons.error_outline_rounded, color: Colors.red, size: 48),
+            const SizedBox(height: 12),
+            Text('Error: ${state.error}', style: T.small, textAlign: TextAlign.center),
+            const SizedBox(height: 16),
+            ElevatedButton.icon(
+              onPressed: () => ref.read(adminFeedProvider(me.id).notifier).refresh(),
+              icon: const Icon(Icons.refresh_rounded),
+              label: const Text('Retry'),
+            ),
+          ]),
+        ),
+      );
+    }
+
+    if (state.items.isEmpty) {
+      return RefreshIndicator(
+        onRefresh: () => ref.read(adminFeedProvider(me.id).notifier).refresh(),
+        child: ListView(children: [
+          AdminEmptyState(
+            icon: state.query.isEmpty
+                ? Icons.dynamic_feed_outlined
+                : Icons.search_off_rounded,
+            color: AppColors.textMuted,
+            title: state.query.isEmpty ? 'No Posts' : 'No results',
+            subtitle: state.query.isEmpty
+                ? 'No posts in the feed yet.'
+                : 'No posts match "${state.query}".',
+          ),
+        ]),
+      );
+    }
+
+    return RefreshIndicator(
+      onRefresh: () => ref.read(adminFeedProvider(me.id).notifier).refresh(),
+      child: ListView.builder(
+        controller: _scrollCtrl,
+        padding: const EdgeInsets.all(14),
+        itemCount: state.items.length + 1, // +1 for footer
+        itemBuilder: (_, i) {
+          if (i == state.items.length) {
+            if (state.isLoadingMore) {
+              return const Padding(
+                padding: EdgeInsets.symmetric(vertical: 20),
+                child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+              );
+            }
+            if (!state.hasMore && state.items.isNotEmpty) {
+              return Padding(
+                padding: const EdgeInsets.symmetric(vertical: 20),
+                child: Center(
+                  child: Text('• ${state.items.length} posts loaded •',
+                      style: T.caption),
                 ),
               );
-            },
-          ),
-        ),
-      ]),
+            }
+            return const SizedBox.shrink();
+          }
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: _AdminPostCard(post: state.items[i], me: me),
+          );
+        },
+      ),
     );
   }
 }
@@ -143,7 +194,8 @@ class _AdminPostCardState extends ConsumerState<_AdminPostCard> {
     setState(() => _deleting = true);
     try {
       await ref.read(postRepoProvider).deletePost(widget.post.id);
-      ref.invalidate(postsProvider(widget.me.id));
+      // Optimistically remove from list
+      ref.read(adminFeedProvider(widget.me.id).notifier).removePost(widget.post.id);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: const Text('Post deleted successfully.'),
@@ -170,7 +222,7 @@ class _AdminPostCardState extends ConsumerState<_AdminPostCard> {
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: AppColors.border),
         boxShadow: [BoxShadow(
-            color: AppColors.primary.withOpacity(0.06),
+            color: AppColors.primary.withValues(alpha: 0.06),
             blurRadius: 8, offset: const Offset(0, 2))],
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -194,7 +246,6 @@ class _AdminPostCardState extends ConsumerState<_AdminPostCard> {
                 Text(timeago.format(post.createdAt), style: T.caption),
               ]),
             ])),
-            // Admin delete button
             _deleting
                 ? const SizedBox(width: 36, height: 36,
                     child: Center(child: SizedBox(width: 20, height: 20,
@@ -205,7 +256,7 @@ class _AdminPostCardState extends ConsumerState<_AdminPostCard> {
                       onPressed: _confirmDelete,
                       icon: const Icon(Icons.delete_forever_rounded, color: Colors.red, size: 22),
                       style: IconButton.styleFrom(
-                        backgroundColor: Colors.red.withOpacity(0.08),
+                        backgroundColor: Colors.red.withValues(alpha: 0.08),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                         padding: const EdgeInsets.all(8),
                       ),

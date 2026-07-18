@@ -15,27 +15,31 @@ class AdminUsersScreen extends ConsumerStatefulWidget {
 
 class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
   final _searchCtrl = TextEditingController();
-  String _query = '';
+  final _scrollCtrl = ScrollController();
+
+  @override
+  void initState() {
+    super.initState();
+    _scrollCtrl.addListener(_onScroll);
+  }
+
+  void _onScroll() {
+    final pos = _scrollCtrl.position;
+    if (pos.pixels >= pos.maxScrollExtent - 300) {
+      ref.read(adminUsersProvider.notifier).loadMore();
+    }
+  }
 
   @override
   void dispose() {
     _searchCtrl.dispose();
+    _scrollCtrl.dispose();
     super.dispose();
-  }
-
-  List<UserModel> _filter(List<UserModel> users) {
-    final q = _query.trim().toLowerCase();
-    if (q.isEmpty) return users;
-    return users.where((u) {
-      return u.name.toLowerCase().contains(q) ||
-          u.batch.toLowerCase().contains(q) ||
-          (u.rollId?.toLowerCase().contains(q) ?? false);
-    }).toList();
   }
 
   @override
   Widget build(BuildContext context) {
-    final usersAsync = ref.watch(allGeneralUsersProvider);
+    final state = ref.watch(adminUsersProvider);
 
     return SafeArea(
       child: Column(children: [
@@ -48,40 +52,90 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
         AdminSearchBar(
           controller: _searchCtrl,
           hint: 'Search by name, batch or roll ID…',
-          onChanged: (v) => setState(() => _query = v),
+          onChanged: (v) => ref.read(adminUsersProvider.notifier).search(v),
         ),
-        Expanded(
-          child: usersAsync.when(
-            loading: () => const Center(child: CircularProgressIndicator()),
-            error: (e, _) => Center(child: Text('Error: $e', style: T.small)),
-            data: (users) {
-              final filtered = _filter(users);
-              if (users.isEmpty) {
-                return const AdminEmptyState(
-                  icon: Icons.people_outline_rounded,
-                  color: AppColors.textMuted,
-                  title: 'No Users Yet',
-                  subtitle: 'Registered users will appear here.',
-                );
-              }
-              if (filtered.isEmpty) {
-                return AdminEmptyState(
-                  icon: Icons.search_off_rounded,
-                  color: AppColors.textMuted,
-                  title: 'No results',
-                  subtitle: 'No users match "$_query".',
-                );
-              }
-              return ListView.separated(
-                padding: const EdgeInsets.all(16),
-                itemCount: filtered.length,
-                separatorBuilder: (_, __) => const SizedBox(height: 10),
-                itemBuilder: (_, i) => _UserTile(user: filtered[i]),
-              );
-            },
-          ),
-        ),
+        Expanded(child: _buildBody(state)),
       ]),
+    );
+  }
+
+  Widget _buildBody(AdminUsersPaginatedState state) {
+    // Initial loading
+    if (state.isLoading) {
+      return const Center(child: CircularProgressIndicator());
+    }
+
+    // Error on first load
+    if (state.error != null && state.items.isEmpty) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            const Icon(Icons.error_outline_rounded, color: Colors.red, size: 48),
+            const SizedBox(height: 12),
+            Text('Error: ${state.error}', style: T.small, textAlign: TextAlign.center),
+            const SizedBox(height: 16),
+            ElevatedButton.icon(
+              onPressed: () => ref.read(adminUsersProvider.notifier).refresh(),
+              icon: const Icon(Icons.refresh_rounded),
+              label: const Text('Retry'),
+            ),
+          ]),
+        ),
+      );
+    }
+
+    // Empty state
+    if (state.items.isEmpty) {
+      return RefreshIndicator(
+        onRefresh: () => ref.read(adminUsersProvider.notifier).refresh(),
+        child: ListView(children: [
+          AdminEmptyState(
+            icon: state.query.isEmpty
+                ? Icons.people_outline_rounded
+                : Icons.search_off_rounded,
+            color: AppColors.textMuted,
+            title: state.query.isEmpty ? 'No Users Yet' : 'No results',
+            subtitle: state.query.isEmpty
+                ? 'Registered users will appear here.'
+                : 'No users match "${state.query}".',
+          ),
+        ]),
+      );
+    }
+
+    return RefreshIndicator(
+      onRefresh: () => ref.read(adminUsersProvider.notifier).refresh(),
+      child: ListView.builder(
+        controller: _scrollCtrl,
+        padding: const EdgeInsets.all(16),
+        itemCount: state.items.length + 1, // +1 for footer
+        itemBuilder: (_, i) {
+          if (i == state.items.length) {
+            // Footer: spinner while loading more, end label when done
+            if (state.isLoadingMore) {
+              return const Padding(
+                padding: EdgeInsets.symmetric(vertical: 20),
+                child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+              );
+            }
+            if (!state.hasMore && state.items.isNotEmpty) {
+              return Padding(
+                padding: const EdgeInsets.symmetric(vertical: 20),
+                child: Center(
+                  child: Text('• ${state.items.length} users loaded •',
+                      style: T.caption),
+                ),
+              );
+            }
+            return const SizedBox.shrink();
+          }
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: _UserTile(user: state.items[i]),
+          );
+        },
+      ),
     );
   }
 }
@@ -144,8 +198,8 @@ class _UserTileState extends ConsumerState<_UserTile> {
     setState(() => _deleting = true);
     try {
       await ref.read(userRepoProvider).deleteUser(widget.user.id);
-      ref.invalidate(allGeneralUsersProvider);
-      ref.invalidate(pendingUsersProvider);
+      // Optimistically remove from list — no need to re-fetch
+      ref.read(adminUsersProvider.notifier).removeUser(widget.user.id);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text('${widget.user.name} has been removed.'),
@@ -189,7 +243,7 @@ class _UserTileState extends ConsumerState<_UserTile> {
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: AppColors.border),
         boxShadow: [BoxShadow(
-            color: AppColors.primary.withOpacity(0.04),
+            color: AppColors.primary.withValues(alpha: 0.04),
             blurRadius: 6, offset: const Offset(0, 1))],
       ),
       padding: const EdgeInsets.all(14),
@@ -202,7 +256,7 @@ class _UserTileState extends ConsumerState<_UserTile> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
               decoration: BoxDecoration(
-                color: statusColor.withOpacity(0.12),
+                color: statusColor.withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(20),
               ),
               child: Text(statusLabel,
@@ -232,7 +286,7 @@ class _UserTileState extends ConsumerState<_UserTile> {
                 icon: const Icon(Icons.delete_outline_rounded, color: Colors.red, size: 22),
                 tooltip: 'Delete user',
                 style: IconButton.styleFrom(
-                  backgroundColor: Colors.red.withOpacity(0.08),
+                  backgroundColor: Colors.red.withValues(alpha: 0.08),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                 ),
               ),

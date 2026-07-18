@@ -38,7 +38,7 @@ class _State extends ConsumerState<SearchScreen> {
               onChanged: (v) => setState(() => _q = v),
               style: T.b1.copyWith(color: AppColors.textDark),
               decoration: InputDecoration(
-                hintText: 'Search name, company, role, batch…',
+                hintText: 'Search name, roll ID, company, role, batch…',
                 hintStyle: T.b2.copyWith(color: AppColors.textHint),
                 prefixIcon: const Icon(Icons.search_rounded, color: AppColors.textMuted, size: 20),
                 suffixIcon: _q.isNotEmpty

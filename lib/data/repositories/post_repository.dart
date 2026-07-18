@@ -46,6 +46,59 @@ class PostRepository {
         });
   }
 
+  /// Paginated fetch with optional server-side ilike search by author name / batch.
+  Future<List<PostModel>> fetchPostsPaged({
+    required String myUid,
+    required int page,
+    int pageSize = 20,
+    String? query,
+  }) async {
+    final offset = page * pageSize;
+    final end    = offset + pageSize - 1;
+    final q = query?.trim();
+    dynamic data;
+    if (q != null && q.isNotEmpty) {
+      // Find any users whose roll_id matches the query
+      final matchedUsersRes = await supabase
+          .from(K.profiles)
+          .select('id')
+          .ilike('roll_id', '%$q%');
+      
+      final matchedUserIds = (matchedUsersRes as List).map((e) => e['id'] as String).toList();
+      String orQuery = 'author_name.ilike.%$q%,author_batch.ilike.%$q%';
+      
+      if (matchedUserIds.isNotEmpty) {
+        final idsStr = matchedUserIds.join(',');
+        orQuery += ',author_id.in.($idsStr)';
+      }
+
+      data = await supabase
+          .from(K.posts)
+          .select()
+          .or(orQuery)
+          .order('created_at', ascending: false)
+          .range(offset, end);
+    } else {
+      data = await supabase
+          .from(K.posts)
+          .select()
+          .order('created_at', ascending: false)
+          .range(offset, end);
+    }
+    final rows = data as List;
+    if (rows.isEmpty) return [];
+    // Only fetch likes for the posts on this page
+    final ids = rows.map((e) => e['id'] as String).toList();
+    final likedRes = await supabase
+        .from(K.likes)
+        .select('post_id')
+        .eq('user_id', myUid)
+        .inFilter('post_id', ids);
+    final likedIds = (likedRes as List).map((e) => e['post_id'] as String).toSet();
+    return rows.map((m) => PostModel.fromMap(m, liked: likedIds.contains(m['id']))).toList();
+  }
+
+
   // ── Toggle like ───────────────────────────────────────────
 
 Future<void> toggleLike({

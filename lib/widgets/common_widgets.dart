@@ -141,7 +141,7 @@ class SkillChip extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
     decoration: BoxDecoration(color: AppColors.primaryTint, borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppColors.primaryLight.withOpacity(0.4))),
+        border: Border.all(color: AppColors.primaryLight.withValues(alpha: 0.4))),
     child: Text(label, style: T.label.copyWith(color: const Color(0xFF1D4ED8), letterSpacing: 0)),
   );
 }
@@ -167,7 +167,7 @@ class InfoTile extends StatelessWidget {
     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
     decoration: BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.circular(12),
         border: Border.all(color: AppColors.border),
-        boxShadow: [BoxShadow(color: AppColors.primary.withOpacity(0.05), blurRadius: 4, offset: const Offset(0, 1))]),
+        boxShadow: [BoxShadow(color: AppColors.primary.withValues(alpha: 0.05), blurRadius: 4, offset: const Offset(0, 1))]),
     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text(label.toUpperCase(), style: T.label),
       const SizedBox(height: 3),
@@ -183,8 +183,8 @@ class ErrorBanner extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     margin: const EdgeInsets.only(bottom: 12),
     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-    decoration: BoxDecoration(color: AppColors.error.withOpacity(0.08), borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: AppColors.error.withOpacity(0.3))),
+    decoration: BoxDecoration(color: AppColors.error.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: AppColors.error.withValues(alpha: 0.3))),
     child: Row(children: [
       const Icon(Icons.error_outline_rounded, color: AppColors.error, size: 18),
       const SizedBox(width: 8),
@@ -198,6 +198,58 @@ Widget buildCard({required Widget child, EdgeInsets padding = const EdgeInsets.a
       padding: padding,
       decoration: BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.circular(14),
           border: Border.all(color: AppColors.border),
-          boxShadow: [BoxShadow(color: AppColors.primary.withOpacity(0.05), blurRadius: 5, offset: const Offset(0, 2))]),
+          boxShadow: [BoxShadow(color: AppColors.primary.withValues(alpha: 0.05), blurRadius: 5, offset: const Offset(0, 2))]),
       child: child,
     );
+
+// ── AppSearchBar ──────────────────────────────────────────────────
+class AppSearchBar extends StatelessWidget {
+  final TextEditingController controller;
+  final String hint;
+  final ValueChanged<String> onChanged;
+
+  const AppSearchBar({
+    super.key,
+    required this.controller,
+    required this.hint,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) => Container(
+    color: AppColors.surface,
+    padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+    child: Container(
+      decoration: BoxDecoration(
+        color: AppColors.primaryTint,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.borderLight),
+      ),
+      child: TextField(
+        controller: controller,
+        onChanged: onChanged,
+        style: T.b2.copyWith(color: AppColors.textDark),
+        decoration: InputDecoration(
+          hintText: hint,
+          hintStyle: T.b2.copyWith(color: AppColors.textMuted),
+          prefixIcon: const Icon(Icons.search_rounded, color: AppColors.textMuted, size: 20),
+          suffixIcon: ValueListenableBuilder<TextEditingValue>(
+            valueListenable: controller,
+            builder: (_, val, __) => val.text.isEmpty
+                ? const SizedBox.shrink()
+                : IconButton(
+                    icon: const Icon(Icons.close_rounded, size: 18, color: AppColors.textMuted),
+                    onPressed: () {
+                      controller.clear();
+                      onChanged('');
+                    },
+                  ),
+          ),
+          border: InputBorder.none,
+          contentPadding: const EdgeInsets.symmetric(vertical: 12),
+        ),
+      ),
+    ),
+  );
+}
+

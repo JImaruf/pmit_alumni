@@ -21,6 +21,36 @@ class PostModel {
     this.isLikedByMe = false, required this.createdAt,
   });
 
+  PostModel copyWith({
+    String? id,
+    String? authorId,
+    String? authorName,
+    String? authorBatch,
+    String? authorAvatarUrl,
+    int? authorColorIndex,
+    String? content,
+    String? imageUrl,
+    int? likeCount,
+    int? commentCount,
+    bool? isLikedByMe,
+    DateTime? createdAt,
+  }) {
+    return PostModel(
+      id: id ?? this.id,
+      authorId: authorId ?? this.authorId,
+      authorName: authorName ?? this.authorName,
+      authorBatch: authorBatch ?? this.authorBatch,
+      authorAvatarUrl: authorAvatarUrl ?? this.authorAvatarUrl,
+      authorColorIndex: authorColorIndex ?? this.authorColorIndex,
+      content: content ?? this.content,
+      imageUrl: imageUrl ?? this.imageUrl,
+      likeCount: likeCount ?? this.likeCount,
+      commentCount: commentCount ?? this.commentCount,
+      isLikedByMe: isLikedByMe ?? this.isLikedByMe,
+      createdAt: createdAt ?? this.createdAt,
+    );
+  }
+
   factory PostModel.fromMap(Map<String, dynamic> m, {bool liked = false}) => PostModel(
     id:                m['id']               as String,
     authorId:          m['author_id']        as String,

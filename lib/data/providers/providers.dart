@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'dart:developer';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/message_model.dart';
@@ -30,18 +32,6 @@ final isAdminProvider = Provider<bool>((ref) {
 
 final authStateProvider = StreamProvider<AuthState>(
   (ref) => ref.read(authRepoProvider).authState,
-);
-
-// ── Alumni stream ─────────────────────────────────────────────────
-
-final alumniStreamProvider = StreamProvider.family<List<UserModel>, String>(
-  (ref, excludeId) => ref.read(userRepoProvider).streamAll(excludeId: excludeId),
-);
-
-// ── Feed / Posts stream ───────────────────────────────────────────
-
-final postsProvider = StreamProvider.family<List<PostModel>, String>(
-  (ref, myUid) => ref.read(postRepoProvider).streamPosts(myUid),
 );
 
 // ── Comments stream ───────────────────────────────────────────────
@@ -87,7 +77,313 @@ final allGeneralUsersProvider = StreamProvider<List<UserModel>>(
   (ref) => ref.read(userRepoProvider).streamAllGeneralUsers(),
 );
 
+// ── Admin: Pending search (server-side ilike) ─────────────────────
+
+final pendingSearchProvider =
+    FutureProvider.autoDispose.family<List<UserModel>, String>((ref, query) {
+  return ref.read(userRepoProvider).fetchPendingUsersSearch(query);
+});
+
+// ── Admin: Paginated Users state & notifier ───────────────────────
+
+class AdminUsersPaginatedState {
+  final List<UserModel> items;
+  final bool isLoading;
+  final bool isLoadingMore;
+  final bool hasMore;
+  final String? error;
+  final int currentPage;
+  final String query;
+
+  const AdminUsersPaginatedState({
+    this.items = const [],
+    this.isLoading = true,
+    this.isLoadingMore = false,
+    this.hasMore = true,
+    this.error,
+    this.currentPage = 0,
+    this.query = '',
+  });
+
+  AdminUsersPaginatedState copyWith({
+    List<UserModel>? items,
+    bool? isLoading,
+    bool? isLoadingMore,
+    bool? hasMore,
+    String? error,
+    int? currentPage,
+    String? query,
+  }) =>
+      AdminUsersPaginatedState(
+        items: items ?? this.items,
+        isLoading: isLoading ?? this.isLoading,
+        isLoadingMore: isLoadingMore ?? this.isLoadingMore,
+        hasMore: hasMore ?? this.hasMore,
+        error: error ?? this.error,
+        currentPage: currentPage ?? this.currentPage,
+        query: query ?? this.query,
+      );
+}
+
+class AdminUsersNotifier extends StateNotifier<AdminUsersPaginatedState> {
+  final UserRepository _repo;
+  static const int _pageSize = 20;
+  Timer? _debounce;
+
+  AdminUsersNotifier(this._repo) : super(const AdminUsersPaginatedState()) {
+    _load(page: 0, query: '');
+  }
+
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    super.dispose();
+  }
+
+  Future<void> refresh() async {
+    state = AdminUsersPaginatedState(isLoading: true, query: state.query);
+    await _load(page: 0, query: state.query);
+  }
+
+  void search(String query) {
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 400), () {
+      state = AdminUsersPaginatedState(isLoading: true, query: query);
+      _load(page: 0, query: query);
+    });
+  }
+
+  Future<void> loadMore() async {
+    if (state.isLoadingMore || !state.hasMore || state.isLoading) return;
+    state = state.copyWith(isLoadingMore: true);
+    final nextPage = state.currentPage + 1;
+    try {
+      final items = await _repo.fetchAllGeneralUsersPaged(
+        page: nextPage,
+        pageSize: _pageSize,
+        query: state.query.isEmpty ? null : state.query,
+      );
+      state = state.copyWith(
+        items: [...state.items, ...items],
+        hasMore: items.length == _pageSize,
+        isLoadingMore: false,
+        currentPage: nextPage,
+      );
+    } catch (_) {
+      state = state.copyWith(isLoadingMore: false);
+    }
+  }
+
+  /// Removes a user from the local list immediately after deletion.
+  void removeUser(String id) {
+    state = state.copyWith(
+      items: state.items.where((u) => u.id != id).toList(),
+    );
+  }
+
+  Future<void> _load({required int page, required String query}) async {
+    try {
+      final items = await _repo.fetchAllGeneralUsersPaged(
+        page: page,
+        pageSize: _pageSize,
+        query: query.isEmpty ? null : query,
+      );
+      state = AdminUsersPaginatedState(
+        items: items,
+        hasMore: items.length == _pageSize,
+        isLoading: false,
+        currentPage: page,
+        query: query,
+      );
+    } catch (e) {
+      state = AdminUsersPaginatedState(
+        isLoading: false,
+        error: e.toString(),
+        query: query,
+      );
+    }
+  }
+}
+
+final adminUsersProvider =
+    StateNotifierProvider<AdminUsersNotifier, AdminUsersPaginatedState>(
+  (ref) => AdminUsersNotifier(ref.read(userRepoProvider)),
+);
+
+// ── Paginated Feed state & notifier (Used by Public & Admin) ──────
+
+class FeedPaginatedState {
+  final List<PostModel> items;
+  final bool isLoading;
+  final bool isLoadingMore;
+  final bool hasMore;
+  final String? error;
+  final int currentPage;
+  final String query;
+
+  const FeedPaginatedState({
+    this.items = const [],
+    this.isLoading = true,
+    this.isLoadingMore = false,
+    this.hasMore = true,
+    this.error,
+    this.currentPage = 0,
+    this.query = '',
+  });
+
+  FeedPaginatedState copyWith({
+    List<PostModel>? items,
+    bool? isLoading,
+    bool? isLoadingMore,
+    bool? hasMore,
+    String? error,
+    int? currentPage,
+    String? query,
+  }) =>
+      FeedPaginatedState(
+        items: items ?? this.items,
+        isLoading: isLoading ?? this.isLoading,
+        isLoadingMore: isLoadingMore ?? this.isLoadingMore,
+        hasMore: hasMore ?? this.hasMore,
+        error: error ?? this.error,
+        currentPage: currentPage ?? this.currentPage,
+        query: query ?? this.query,
+      );
+}
+
+class FeedNotifier extends StateNotifier<FeedPaginatedState> {
+  final PostRepository _repo;
+  final String _myUid;
+  static const int _pageSize = 20;
+  Timer? _debounce;
+
+  FeedNotifier(this._repo, this._myUid)
+      : super(const FeedPaginatedState()) {
+    _load(page: 0, query: '');
+  }
+
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    super.dispose();
+  }
+
+  Future<void> refresh() async {
+    state = FeedPaginatedState(isLoading: true, query: state.query);
+    await _load(page: 0, query: state.query);
+  }
+
+  void search(String query) {
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 400), () {
+      state = FeedPaginatedState(isLoading: true, query: query);
+      _load(page: 0, query: query);
+    });
+  }
+
+  Future<void> loadMore() async {
+    if (state.isLoadingMore || !state.hasMore || state.isLoading) return;
+    state = state.copyWith(isLoadingMore: true);
+    final nextPage = state.currentPage + 1;
+    try {
+      final items = await _repo.fetchPostsPaged(
+        myUid: _myUid,
+        page: nextPage,
+        pageSize: _pageSize,
+        query: state.query.isEmpty ? null : state.query,
+      );
+      state = state.copyWith(
+        items: [...state.items, ...items],
+        hasMore: items.length == _pageSize,
+        isLoadingMore: false,
+        currentPage: nextPage,
+      );
+    } catch (_) {
+      state = state.copyWith(isLoadingMore: false);
+    }
+  }
+
+  /// Removes a post from the local list immediately after deletion.
+  void removePost(String postId) {
+    state = state.copyWith(
+      items: state.items.where((p) => p.id != postId).toList(),
+    );
+  }
+
+  /// Optimistically toggles like status on a post without reloading the feed.
+  void toggleLikeOptimistically(String postId) {
+    final idx = state.items.indexWhere((p) => p.id == postId);
+    if (idx == -1) return;
+    
+    final post = state.items[idx];
+    final isLiked = post.isLikedByMe;
+    
+    final updated = post.copyWith(
+      likeCount: post.likeCount + (isLiked ? -1 : 1),
+      isLikedByMe: !isLiked,
+    );
+    
+    final newItems = List<PostModel>.from(state.items);
+    newItems[idx] = updated;
+    state = state.copyWith(items: newItems);
+  }
+
+  /// Optimistically increments the comment count.
+  void incrementCommentCountOptimistically(String postId) {
+    final idx = state.items.indexWhere((p) => p.id == postId);
+    if (idx == -1) return;
+    
+    final post = state.items[idx];
+    final updated = post.copyWith(commentCount: post.commentCount + 1);
+    
+    final newItems = List<PostModel>.from(state.items);
+    newItems[idx] = updated;
+    state = state.copyWith(items: newItems);
+  }
+
+  Future<void> _load({required int page, required String query}) async {
+    try {
+      final items = await _repo.fetchPostsPaged(
+        myUid: _myUid,
+        page: page,
+        pageSize: _pageSize,
+        query: query.isEmpty ? null : query,
+      );
+      state = FeedPaginatedState(
+        items: items,
+        hasMore: items.length == _pageSize,
+        isLoading: false,
+        currentPage: page,
+        query: query,
+      );
+    } catch (e) {
+      state = FeedPaginatedState(
+        isLoading: false,
+        error: e.toString(),
+        query: query,
+      );
+    }
+  }
+}
+
+final feedProvider = StateNotifierProvider.family<FeedNotifier,
+    FeedPaginatedState, String>(
+  (ref, myUid) => FeedNotifier(ref.read(postRepoProvider), myUid),
+);
+
+final adminFeedProvider = StateNotifierProvider.family<FeedNotifier,
+    FeedPaginatedState, String>(
+  (ref, myUid) => FeedNotifier(ref.read(postRepoProvider), myUid),
+);
+
+// ── Alumni List FutureProvider (For Companies/Dashboard) ──────────
+
+final alumniListProvider = FutureProvider.family<List<UserModel>, String>((ref, excludeId) async {
+  return ref.read(userRepoProvider).fetchAll(excludeId: excludeId);
+});
+
 // ── Auth notifier ─────────────────────────────────────────────────
+
 
 class AuthNotifier extends StateNotifier<AsyncValue<UserModel?>> {
   final AuthRepository _repo;
