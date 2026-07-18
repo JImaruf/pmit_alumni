@@ -10,11 +10,33 @@ import '../../data/providers/providers.dart';
 import '../../widgets/common_widgets.dart';
 import 'admin_widgets.dart';
 
-class AdminFeedScreen extends ConsumerWidget {
+class AdminFeedScreen extends ConsumerStatefulWidget {
   const AdminFeedScreen({super.key});
+  @override
+  ConsumerState<AdminFeedScreen> createState() => _AdminFeedScreenState();
+}
+
+class _AdminFeedScreenState extends ConsumerState<AdminFeedScreen> {
+  final _searchCtrl = TextEditingController();
+  String _query = '';
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
+
+  List<PostModel> _filter(List<PostModel> posts) {
+    final q = _query.trim().toLowerCase();
+    if (q.isEmpty) return posts;
+    return posts.where((p) {
+      return p.authorName.toLowerCase().contains(q) ||
+          p.authorBatch.toLowerCase().contains(q);
+    }).toList();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final me = ref.watch(meProvider)!;
     final postsAsync = ref.watch(postsProvider(me.id));
 
@@ -26,26 +48,43 @@ class AdminFeedScreen extends ConsumerWidget {
           subtitle: 'Review and remove any post from the feed',
         ),
         const Divider(height: 1),
+        AdminSearchBar(
+          controller: _searchCtrl,
+          hint: 'Search by author name or batch…',
+          onChanged: (v) => setState(() => _query = v),
+        ),
         Expanded(
           child: postsAsync.when(
             loading: () => const Center(child: CircularProgressIndicator()),
             error: (e, _) => Center(child: Text('Error: $e', style: T.small)),
-            data: (posts) => posts.isEmpty
-                ? const AdminEmptyState(
-                    icon: Icons.dynamic_feed_outlined,
-                    color: AppColors.textMuted,
-                    title: 'No Posts',
-                    subtitle: 'No posts in the feed yet.',
-                  )
-                : RefreshIndicator(
-                    onRefresh: () async => ref.refresh(postsProvider(me.id)),
-                    child: ListView.separated(
-                      padding: const EdgeInsets.all(14),
-                      itemCount: posts.length,
-                      separatorBuilder: (_, __) => const SizedBox(height: 12),
-                      itemBuilder: (_, i) => _AdminPostCard(post: posts[i], me: me),
-                    ),
-                  ),
+            data: (posts) {
+              final filtered = _filter(posts);
+              if (posts.isEmpty) {
+                return const AdminEmptyState(
+                  icon: Icons.dynamic_feed_outlined,
+                  color: AppColors.textMuted,
+                  title: 'No Posts',
+                  subtitle: 'No posts in the feed yet.',
+                );
+              }
+              if (filtered.isEmpty) {
+                return AdminEmptyState(
+                  icon: Icons.search_off_rounded,
+                  color: AppColors.textMuted,
+                  title: 'No results',
+                  subtitle: 'No posts match "$_query".',
+                );
+              }
+              return RefreshIndicator(
+                onRefresh: () async => ref.refresh(postsProvider(me.id)),
+                child: ListView.separated(
+                  padding: const EdgeInsets.all(14),
+                  itemCount: filtered.length,
+                  separatorBuilder: (_, __) => const SizedBox(height: 12),
+                  itemBuilder: (_, i) => _AdminPostCard(post: filtered[i], me: me),
+                ),
+              );
+            },
           ),
         ),
       ]),

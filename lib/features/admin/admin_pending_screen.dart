@@ -7,11 +7,34 @@ import '../../data/providers/providers.dart';
 import '../../widgets/common_widgets.dart';
 import 'admin_widgets.dart';
 
-class AdminPendingScreen extends ConsumerWidget {
+class AdminPendingScreen extends ConsumerStatefulWidget {
   const AdminPendingScreen({super.key});
+  @override
+  ConsumerState<AdminPendingScreen> createState() => _AdminPendingScreenState();
+}
+
+class _AdminPendingScreenState extends ConsumerState<AdminPendingScreen> {
+  final _searchCtrl = TextEditingController();
+  String _query = '';
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
+
+  List<UserModel> _filter(List<UserModel> users) {
+    final q = _query.trim().toLowerCase();
+    if (q.isEmpty) return users;
+    return users.where((u) {
+      return u.name.toLowerCase().contains(q) ||
+          u.batch.toLowerCase().contains(q) ||
+          (u.rollId?.toLowerCase().contains(q) ?? false);
+    }).toList();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final pendingAsync = ref.watch(pendingUsersProvider);
 
     return SafeArea(
@@ -22,23 +45,40 @@ class AdminPendingScreen extends ConsumerWidget {
           subtitle: 'Review and approve new user registrations',
         ),
         const Divider(height: 1),
+        AdminSearchBar(
+          controller: _searchCtrl,
+          hint: 'Search by name, batch or roll ID…',
+          onChanged: (v) => setState(() => _query = v),
+        ),
         Expanded(
           child: pendingAsync.when(
             loading: () => const Center(child: CircularProgressIndicator()),
             error: (e, _) => Center(child: Text('Error: $e', style: T.small)),
-            data: (users) => users.isEmpty
-                ? const AdminEmptyState(
-                    icon: Icons.check_circle_outline_rounded,
-                    color: Colors.green,
-                    title: 'All caught up!',
-                    subtitle: 'No pending registrations at the moment.',
-                  )
-                : ListView.separated(
-                    padding: const EdgeInsets.all(16),
-                    itemCount: users.length,
-                    separatorBuilder: (_, __) => const SizedBox(height: 12),
-                    itemBuilder: (_, i) => _PendingUserCard(user: users[i]),
-                  ),
+            data: (users) {
+              final filtered = _filter(users);
+              if (users.isEmpty) {
+                return const AdminEmptyState(
+                  icon: Icons.check_circle_outline_rounded,
+                  color: Colors.green,
+                  title: 'All caught up!',
+                  subtitle: 'No pending registrations at the moment.',
+                );
+              }
+              if (filtered.isEmpty) {
+                return AdminEmptyState(
+                  icon: Icons.search_off_rounded,
+                  color: AppColors.textMuted,
+                  title: 'No results',
+                  subtitle: 'No pending users match "$_query".',
+                );
+              }
+              return ListView.separated(
+                padding: const EdgeInsets.all(16),
+                itemCount: filtered.length,
+                separatorBuilder: (_, __) => const SizedBox(height: 12),
+                itemBuilder: (_, i) => _PendingUserCard(user: filtered[i]),
+              );
+            },
           ),
         ),
       ]),

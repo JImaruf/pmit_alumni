@@ -4,6 +4,56 @@ import '../../core/theme/app_text_styles.dart';
 
 // ── Shared Admin Widgets ───────────────────────────────────────────
 
+class AdminSearchBar extends StatelessWidget {
+  final TextEditingController controller;
+  final String hint;
+  final ValueChanged<String> onChanged;
+
+  const AdminSearchBar({
+    super.key,
+    required this.controller,
+    required this.hint,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) => Container(
+    color: AppColors.surface,
+    padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+    child: Container(
+      decoration: BoxDecoration(
+        color: AppColors.primaryTint,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.borderLight),
+      ),
+      child: TextField(
+        controller: controller,
+        onChanged: onChanged,
+        style: T.b2.copyWith(color: AppColors.textDark),
+        decoration: InputDecoration(
+          hintText: hint,
+          hintStyle: T.b2.copyWith(color: AppColors.textMuted),
+          prefixIcon: const Icon(Icons.search_rounded, color: AppColors.textMuted, size: 20),
+          suffixIcon: ValueListenableBuilder<TextEditingValue>(
+            valueListenable: controller,
+            builder: (_, val, __) => val.text.isEmpty
+                ? const SizedBox.shrink()
+                : IconButton(
+                    icon: const Icon(Icons.close_rounded, size: 18, color: AppColors.textMuted),
+                    onPressed: () {
+                      controller.clear();
+                      onChanged('');
+                    },
+                  ),
+          ),
+          border: InputBorder.none,
+          contentPadding: const EdgeInsets.symmetric(vertical: 12),
+        ),
+      ),
+    ),
+  );
+}
+
 class AdminHeader extends StatelessWidget {
   final String title, subtitle;
   final IconData icon;

@@ -7,11 +7,34 @@ import '../../data/providers/providers.dart';
 import '../../widgets/common_widgets.dart';
 import 'admin_widgets.dart';
 
-class AdminUsersScreen extends ConsumerWidget {
+class AdminUsersScreen extends ConsumerStatefulWidget {
   const AdminUsersScreen({super.key});
+  @override
+  ConsumerState<AdminUsersScreen> createState() => _AdminUsersScreenState();
+}
+
+class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
+  final _searchCtrl = TextEditingController();
+  String _query = '';
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
+
+  List<UserModel> _filter(List<UserModel> users) {
+    final q = _query.trim().toLowerCase();
+    if (q.isEmpty) return users;
+    return users.where((u) {
+      return u.name.toLowerCase().contains(q) ||
+          u.batch.toLowerCase().contains(q) ||
+          (u.rollId?.toLowerCase().contains(q) ?? false);
+    }).toList();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final usersAsync = ref.watch(allGeneralUsersProvider);
 
     return SafeArea(
@@ -22,23 +45,40 @@ class AdminUsersScreen extends ConsumerWidget {
           subtitle: 'View and remove registered users',
         ),
         const Divider(height: 1),
+        AdminSearchBar(
+          controller: _searchCtrl,
+          hint: 'Search by name, batch or roll ID…',
+          onChanged: (v) => setState(() => _query = v),
+        ),
         Expanded(
           child: usersAsync.when(
             loading: () => const Center(child: CircularProgressIndicator()),
             error: (e, _) => Center(child: Text('Error: $e', style: T.small)),
-            data: (users) => users.isEmpty
-                ? const AdminEmptyState(
-                    icon: Icons.people_outline_rounded,
-                    color: AppColors.textMuted,
-                    title: 'No Users Yet',
-                    subtitle: 'Registered users will appear here.',
-                  )
-                : ListView.separated(
-                    padding: const EdgeInsets.all(16),
-                    itemCount: users.length,
-                    separatorBuilder: (_, __) => const SizedBox(height: 10),
-                    itemBuilder: (_, i) => _UserTile(user: users[i]),
-                  ),
+            data: (users) {
+              final filtered = _filter(users);
+              if (users.isEmpty) {
+                return const AdminEmptyState(
+                  icon: Icons.people_outline_rounded,
+                  color: AppColors.textMuted,
+                  title: 'No Users Yet',
+                  subtitle: 'Registered users will appear here.',
+                );
+              }
+              if (filtered.isEmpty) {
+                return AdminEmptyState(
+                  icon: Icons.search_off_rounded,
+                  color: AppColors.textMuted,
+                  title: 'No results',
+                  subtitle: 'No users match "$_query".',
+                );
+              }
+              return ListView.separated(
+                padding: const EdgeInsets.all(16),
+                itemCount: filtered.length,
+                separatorBuilder: (_, __) => const SizedBox(height: 10),
+                itemBuilder: (_, i) => _UserTile(user: filtered[i]),
+              );
+            },
           ),
         ),
       ]),
@@ -174,6 +214,10 @@ class _UserTileState extends ConsumerState<_UserTile> {
           const SizedBox(height: 6),
           Row(children: [
             BatchPill(batch: u.batch),
+            if (u.rollId != null) ...[
+              const SizedBox(width: 6),
+              Text(u.rollId!, style: T.caption.copyWith(color: AppColors.primary)),
+            ],
             const Spacer(),
             Text('Joined ${formatJoinDate(u.createdAt)}', style: T.caption),
           ]),
