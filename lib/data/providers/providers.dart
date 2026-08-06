@@ -3,6 +3,8 @@ import 'dart:developer';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../core/services/session_service.dart';
+import '../../core/utils/toast_utils.dart';
 import '../models/message_model.dart';
 import '../models/post_model.dart';
 import '../models/user_model.dart';
@@ -394,8 +396,27 @@ class AuthNotifier extends StateNotifier<AsyncValue<UserModel?>> {
   }
 
   Future<void> _init() async {
+    // ── Remember Me gate ────────────────────────────────────────────
+    // If the user did NOT tick "Remember Me" on their last login,
+    // sign out any lingering Supabase session so the login screen shows.
+    if (!SessionService.rememberMe) {
+      try {
+        await _repo.signOut();
+      } catch (_) {
+        // Ignore errors if there is nothing to sign out
+      }
+      _ref.read(meProvider.notifier).state = null;
+      state = const AsyncValue.data(null);
+      return;
+    }
+
+    // "Remember Me" is set — try to restore the session
     final u = await _repo.fetchProfile();
     _ref.read(meProvider.notifier).state = u;
+    if (u == null) {
+      // Session token expired or revoked — clear stored data
+      await SessionService.clearSession();
+    }
     state = AsyncValue.data(u);
   }
 
@@ -418,44 +439,79 @@ class AuthNotifier extends StateNotifier<AsyncValue<UserModel?>> {
     } on AuthException catch (e, st) {
       log('AuthNotifier.signUp AuthException: ${e.message}', stackTrace: st);
       state = const AsyncValue.data(null);
-      return _parse(e.message);
+      final errMsg = _parse(e.message);
+      AppToast.error(errMsg);
+      return errMsg;
     } catch (e, st) {
       log('AuthNotifier.signUp unknown error: $e', stackTrace: st);
       state = const AsyncValue.data(null);
-      return 'Something went wrong. Please try again.';
+      const msg = 'Something went wrong. Please try again.';
+      AppToast.error(msg);
+      return msg;
     }
   }
 
-  Future<String?> signIn({required String email, required String password}) async {
+  /// Signs the user in.
+  ///
+  /// [rememberMe] controls whether the session is persisted locally
+  /// via [SessionService]. Returns null on success, or an error string.
+  Future<String?> signIn({
+    required String email,
+    required String password,
+    bool rememberMe = false,
+  }) async {
     state = const AsyncValue.loading();
     try {
       final u = await _repo.signIn(email: email, password: password);
+
+      // Save session to Hive based on Remember Me preference
+      await SessionService.saveSession(
+        rememberMe: rememberMe,
+        role: u.isAdmin ? SessionService.roleAdmin : SessionService.roleAlumni,
+        userId: u.id,
+        email: email,
+      );
+
       _ref.read(meProvider.notifier).state = u;
       state = AsyncValue.data(u);
+      AppToast.success('Welcome back, ${u.name.split(' ').first}! 👋');
       return null;
     } on AuthException catch (e) {
       state = const AsyncValue.data(null);
-      return _parse(e.message);
+      final errMsg = _parse(e.message);
+      if (errMsg != 'PENDING_APPROVAL') AppToast.error(errMsg);
+      return errMsg;
     } catch (e) {
       state = const AsyncValue.data(null);
-      final msg = e.toString().replaceFirst('Exception: ', '');
-      return _parse(msg);
+      final raw = e.toString().replaceFirst('Exception: ', '');
+      final errMsg = _parse(raw);
+      if (errMsg != 'PENDING_APPROVAL') AppToast.error(errMsg);
+      return errMsg;
     }
   }
 
   Future<void> signOut() async {
+    // Clear the Hive session first so the Remember Me gate resets
+    await SessionService.clearSession();
     await _repo.signOut();
     _ref.read(meProvider.notifier).state = null;
     state = const AsyncValue.data(null);
+    AppToast.logout();
   }
 
   String _parse(String m) {
-    if (m.contains('PENDING_APPROVAL'))   return 'PENDING_APPROVAL';
-    if (m.contains('ACCOUNT_REJECTED'))   return 'Your account has been rejected by the admin.';
-    if (m.contains('already registered')) return 'Email already registered.';
-    if (m.contains('Invalid login'))      return 'Incorrect email or password.';
-    if (m.contains('Email not confirmed')) return 'Please confirm your email.';
-    if (m.contains('Password should'))    return 'Password must be at least 6 characters.';
+    if (m.contains('PENDING_APPROVAL'))    return 'PENDING_APPROVAL';
+    if (m.contains('ACCOUNT_REJECTED'))    return 'Your account has been rejected by the admin.';
+    if (m.contains('already registered'))  return 'Email is already registered.';
+    if (m.contains('Invalid login'))       return 'Incorrect email or password.';
+    if (m.contains('invalid_credentials')) return 'Incorrect email or password.';
+    if (m.contains('Email not confirmed')) return 'Please confirm your email first.';
+    if (m.contains('Password should'))     return 'Password must be at least 6 characters.';
+    if (m.contains('network'))             return 'Network error. Please check your connection.';
+    if (m.contains('user not found') || m.contains('User not found')) return 'No account found with this email.';
+    if (m.toLowerCase().contains('invalid email') || m.toLowerCase().contains('email address is invalid') || m.toLowerCase().contains('email format')) {
+      return 'Invalid email address.';
+    }
     return m;
   }
 }

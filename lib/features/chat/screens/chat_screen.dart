@@ -10,6 +10,7 @@ import 'package:pmit_alumni/data/models/message_model.dart';
 import 'package:pmit_alumni/data/models/user_model.dart';
 import 'package:pmit_alumni/data/providers/providers.dart';
 import 'package:pmit_alumni/widgets/common_widgets.dart';
+import 'package:pmit_alumni/core/utils/toast_utils.dart';
 
 class ChatScreen extends ConsumerStatefulWidget {
   final UserModel other;
@@ -108,9 +109,7 @@ class _State extends ConsumerState<ChatScreen> {
       _scrollToBottom();
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('Failed to send image: $e')));
+        AppToast.error('Failed to send image: $e');
       }
     } finally {
       if (mounted) setState(() => _sending = false);

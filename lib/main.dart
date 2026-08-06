@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:hive_flutter/hive_flutter.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'core/services/session_service.dart';
 import 'core/theme/app_theme.dart';
 import 'data/providers/providers.dart';
 import 'features/admin/admin_shell.dart';
@@ -17,6 +19,10 @@ const _supabaseAnon = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFz
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // Initialise Hive for local session persistence (Remember Me)
+  await Hive.initFlutter();
+  await SessionService.init();
 
   await Supabase.initialize(
     url:  _supabaseUrl,
@@ -42,7 +48,11 @@ class PMITAlumniApp extends StatelessWidget {
   );
 }
 
-/// Watches auth state and routes accordingly
+/// Watches auth state and routes accordingly.
+///
+/// Remember Me gate: if [SessionService.rememberMe] is false,
+/// any lingering Supabase session is cleared so the login screen
+/// is shown on next launch.
 class _Root extends ConsumerWidget {
   const _Root();
 
@@ -63,3 +73,4 @@ class _Root extends ConsumerWidget {
     );
   }
 }
+

@@ -11,6 +11,7 @@ import 'package:pmit_alumni/data/providers/providers.dart';
 import 'package:pmit_alumni/features/search/alumni_profile_screen.dart';
 import 'package:pmit_alumni/widgets/common_widgets.dart';
 import 'package:timeago/timeago.dart' as timeago;
+import 'package:pmit_alumni/core/utils/toast_utils.dart';
 
 class FeedScreen extends ConsumerStatefulWidget {
   const FeedScreen({super.key});
@@ -261,9 +262,7 @@ class _CreatePostSheetState extends State<_CreatePostSheet> {
 
   Future<void> _submit() async {
     if (_ctrl.text.trim().isEmpty && _image == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Write something or add an image.')),
-      );
+      AppToast.error('Write something or add an image.');
       return;
     }
     setState(() => _loading = true);
@@ -280,10 +279,9 @@ class _CreatePostSheetState extends State<_CreatePostSheet> {
         Navigator.pop(context);
       }
     } catch (e) {
-      if (mounted)
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('Failed: $e')));
+      if (mounted) {
+        AppToast.error('Failed: $e');
+      }
       setState(() => _loading = false);
     }
   }

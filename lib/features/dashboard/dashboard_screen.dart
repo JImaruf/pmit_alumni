@@ -54,11 +54,14 @@ class DashboardScreen extends ConsumerWidget {
                         ],
                       ),
                       const Spacer(),
-                      AvatarWidget(
-                        initials: me.initials,
-                        color: me.color,
-                        size: 40,
-                        imageUrl: me.avatarUrl,
+                      InkWell(
+                        onTap: () => onNavigate(5),
+                        child: AvatarWidget(
+                          initials: me.initials,
+                          color: me.color,
+                          size: 40,
+                          imageUrl: me.avatarUrl,
+                        ),
                       ),
                     ],
                   ),

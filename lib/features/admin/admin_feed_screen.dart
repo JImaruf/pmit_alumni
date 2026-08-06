@@ -9,6 +9,7 @@ import '../../data/models/user_model.dart';
 import '../../data/providers/providers.dart';
 import '../../widgets/common_widgets.dart';
 import 'admin_widgets.dart';
+import '../../core/utils/toast_utils.dart';
 
 class AdminFeedScreen extends ConsumerStatefulWidget {
   const AdminFeedScreen({super.key});
@@ -197,17 +198,11 @@ class _AdminPostCardState extends ConsumerState<_AdminPostCard> {
       // Optimistically remove from list
       ref.read(adminFeedProvider(widget.me.id).notifier).removePost(widget.post.id);
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: const Text('Post deleted successfully.'),
-          backgroundColor: Colors.red.shade700,
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-        ));
+        AppToast.success('Post deleted successfully.');
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Error: $e'), backgroundColor: Colors.red));
+        AppToast.error('Error: $e');
         setState(() => _deleting = false);
       }
     }

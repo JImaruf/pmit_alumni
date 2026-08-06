@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
+import '../../core/utils/toast_utils.dart';
 import '../../data/models/user_model.dart';
 import '../../data/providers/providers.dart';
 import '../../widgets/common_widgets.dart';
@@ -138,19 +139,13 @@ class _PendingUserCardState extends ConsumerState<_PendingUserCard> {
       // Stream auto-refreshes; also trigger refresh on the paginated users list
       ref.invalidate(pendingUsersProvider);
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(approve
-              ? '${widget.user.name} approved successfully!'
-              : '${widget.user.name} rejected.'),
-          backgroundColor: approve ? Colors.green.shade700 : Colors.red.shade700,
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-        ));
+        AppToast.success(approve
+            ? '${widget.user.name} approved successfully!'
+            : '${widget.user.name} has been rejected.');
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Error: $e'), backgroundColor: Colors.red));
+        AppToast.error('Error: $e');
       }
     } finally {
       if (mounted) setState(() => _loading = false);

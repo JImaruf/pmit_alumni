@@ -47,6 +47,12 @@ dependencies:
   mime: ^1.0.5
   timeago: ^3.6.1
 
+  # Toast notifications
+  fluttertoast: ^8.2.8
+
+  # Local session persistence (Remember Me)
+  hive_flutter: ^1.1.0
+
 
 
   # The following adds the Cupertino Icons font to your application.
