@@ -1,14 +1,14 @@
 import 'dart:io';
 import 'package:path/path.dart' as p;
 import 'package:supabase_flutter/supabase_flutter.dart';
-import '../../core/constants/app_constants.dart';
-import '../../core/utils/utils.dart';
-import '../models/user_model.dart';
+import 'package:pmit_alumni/core/constants/app_constants.dart';
+import 'package:pmit_alumni/core/utils/utils.dart';
+import 'package:pmit_alumni/data/models/user_model.dart';
 
 class UserRepository {
   Future<List<UserModel>> fetchAll({String? excludeId}) async {
     final data = await supabase
-        .from(K.profiles)
+        .from(Repository.profiles)
         .select()
         .order('created_at', ascending: false);
     return (data as List)
@@ -18,7 +18,7 @@ class UserRepository {
   }
 
   Stream<List<UserModel>> streamAll({String? excludeId}) => supabase
-      .from(K.profiles)
+      .from(Repository.profiles)
       .stream(primaryKey: ['id'])
       .order('created_at', ascending: false)
       .map(
@@ -48,7 +48,7 @@ class UserRepository {
     Map<String, dynamic> updates,
   ) async {
     final row = await supabase
-        .from(K.profiles)
+        .from(Repository.profiles)
         .update(updates)
         .eq('id', uid)
         .select()
@@ -60,10 +60,15 @@ class UserRepository {
     final ext = p.extension(file.path).replaceFirst('.', '').toLowerCase();
     final path = 'avatars/$uid.${ext.isEmpty ? "jpg" : ext}';
     await supabase.storage
-        .from(K.avatarsBucket)
+        .from(Repository.avatarsBucket)
         .upload(path, file, fileOptions: const FileOptions(upsert: true));
-    final url = supabase.storage.from(K.avatarsBucket).getPublicUrl(path);
-    await supabase.from(K.profiles).update({'avatar_url': url}).eq('id', uid);
+    final url = supabase.storage
+        .from(Repository.avatarsBucket)
+        .getPublicUrl(path);
+    await supabase
+        .from(Repository.profiles)
+        .update({'avatar_url': url})
+        .eq('id', uid);
     return url;
   }
 
@@ -72,7 +77,7 @@ class UserRepository {
   /// Returns all users with status = 'pending'
   Future<List<UserModel>> fetchPendingUsers() async {
     final data = await supabase
-        .from(K.profiles)
+        .from(Repository.profiles)
         .select()
         .eq('status', 'pending')
         .order('created_at', ascending: true);
@@ -83,7 +88,7 @@ class UserRepository {
 
   /// Streams pending users in real-time
   Stream<List<UserModel>> streamPendingUsers() => supabase
-      .from(K.profiles)
+      .from(Repository.profiles)
       .stream(primaryKey: ['id'])
       .eq('status', 'pending')
       .order('created_at', ascending: true)
@@ -91,7 +96,7 @@ class UserRepository {
 
   /// Streams all non-admin users (approved + rejected)
   Stream<List<UserModel>> streamAllGeneralUsers() => supabase
-      .from(K.profiles)
+      .from(Repository.profiles)
       .stream(primaryKey: ['id'])
       .eq('is_admin', false)
       .order('created_at', ascending: false)
@@ -110,7 +115,7 @@ class UserRepository {
     dynamic data;
     if (q != null && q.isNotEmpty) {
       data = await supabase
-          .from(K.profiles)
+          .from(Repository.profiles)
           .select()
           .eq('is_admin', false)
           .or('name.ilike.%$q%,batch.ilike.%$q%,roll_id.ilike.%$q%')
@@ -118,7 +123,7 @@ class UserRepository {
           .range(offset, end);
     } else {
       data = await supabase
-          .from(K.profiles)
+          .from(Repository.profiles)
           .select()
           .eq('is_admin', false)
           .order('created_at', ascending: false)
@@ -134,7 +139,7 @@ class UserRepository {
     final q = query.trim();
     if (q.isEmpty) return fetchPendingUsers();
     final data = await supabase
-        .from(K.profiles)
+        .from(Repository.profiles)
         .select()
         .eq('status', 'pending')
         .or('name.ilike.%$q%,batch.ilike.%$q%,roll_id.ilike.%$q%')
@@ -146,14 +151,14 @@ class UserRepository {
 
   Future<void> approveUser(String uid) async {
     await supabase
-        .from(K.profiles)
+        .from(Repository.profiles)
         .update({'status': 'approved'})
         .eq('id', uid);
   }
 
   Future<void> rejectUser(String uid) async {
     await supabase
-        .from(K.profiles)
+        .from(Repository.profiles)
         .update({'status': 'rejected'})
         .eq('id', uid);
   }
@@ -162,8 +167,8 @@ class UserRepository {
   /// Their Supabase Auth account remains but they cannot log in.
   Future<void> deleteUser(String uid) async {
     // Delete their posts first
-    await supabase.from(K.posts).delete().eq('author_id', uid);
+    await supabase.from(Repository.posts).delete().eq('author_id', uid);
     // Delete profile row
-    await supabase.from(K.profiles).delete().eq('id', uid);
+    await supabase.from(Repository.profiles).delete().eq('id', uid);
   }
 }

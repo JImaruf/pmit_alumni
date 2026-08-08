@@ -14,8 +14,9 @@ import 'home_shell.dart';
 // 🔑  Replace these with your actual Supabase project credentials
 //     Dashboard → Project Settings → API
 // ─────────────────────────────────────────────────────────────────
-const _supabaseUrl  = 'https://byfgvepdypazdejhbrcu.supabase.co';
-const _supabaseAnon = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJ5Zmd2ZXBkeXBhemRlamhicmN1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzY1NTgzODIsImV4cCI6MjA5MjEzNDM4Mn0.8NhBhgQnbpZ-0WLoJvF8Su7Uni0rU_PPCqBKxk1Qjuk';
+const _supabaseUrl = 'https://byfgvepdypazdejhbrcu.supabase.co';
+const _supabaseAnon =
+    'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJ5Zmd2ZXBkeXBhemRlamhicmN1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzY1NTgzODIsImV4cCI6MjA5MjEzNDM4Mn0.8NhBhgQnbpZ-0WLoJvF8Su7Uni0rU_PPCqBKxk1Qjuk';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -25,15 +26,15 @@ Future<void> main() async {
   await SessionService.init();
 
   await Supabase.initialize(
-    url:  _supabaseUrl,
+    url: _supabaseUrl,
     anonKey: _supabaseAnon,
     // Enables Realtime globally (needed for stream() queries)
-    realtimeClientOptions: const RealtimeClientOptions(logLevel: RealtimeLogLevel.info),
+    realtimeClientOptions: const RealtimeClientOptions(
+      logLevel: RealtimeLogLevel.info,
+    ),
   );
 
-  runApp(
-    const ProviderScope(child: PMITAlumniApp()),
-  );
+  runApp(const ProviderScope(child: PMITAlumniApp()));
 }
 
 class PMITAlumniApp extends StatelessWidget {
@@ -48,11 +49,6 @@ class PMITAlumniApp extends StatelessWidget {
   );
 }
 
-/// Watches auth state and routes accordingly.
-///
-/// Remember Me gate: if [SessionService.rememberMe] is false,
-/// any lingering Supabase session is cleared so the login screen
-/// is shown on next launch.
 class _Root extends ConsumerWidget {
   const _Root();
 
@@ -61,16 +57,18 @@ class _Root extends ConsumerWidget {
     final authState = ref.watch(authProvider);
 
     return authState.when(
-      loading: () => const Scaffold(
-        body: Center(child: CircularProgressIndicator()),
-      ),
+      loading: () =>
+          const Scaffold(body: Center(child: CircularProgressIndicator())),
       error: (_, __) => const LoginScreen(),
       data: (user) {
         if (user == null) return const LoginScreen();
-        if (user.isAdmin)  return const AdminShell();
+        if (user.isAdmin &&
+            SessionService.savedRole == SessionService.roleAdmin) {
+          print("3333333333333333${SessionService.savedRole}");
+          return const AdminShell();
+        }
         return const HomeShell();
       },
     );
   }
 }
-

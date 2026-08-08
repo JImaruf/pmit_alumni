@@ -3,18 +3,22 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
-import '../../core/constants/app_constants.dart';
-import '../../core/utils/utils.dart';
-import '../models/message_model.dart';
+import 'package:pmit_alumni/core/constants/app_constants.dart';
+import 'package:pmit_alumni/core/utils/utils.dart';
+import 'package:pmit_alumni/data/models/message_model.dart';
 
 class ChatRepository {
   static String chatId(String a, String b) => ChatThread.buildId(a, b);
 
   Future<String?> _findThreadId(String a, String b) async {
-    final data = await supabase.from(K.chats).select('id, participant_ids');
+    final data = await supabase
+        .from(Repository.chats)
+        .select('id, participant_ids');
     if (data is List) {
       for (final row in data.cast<Map<String, dynamic>>()) {
-        final participantIds = List<String>.from(row['participant_ids'] as List? ?? []);
+        final participantIds = List<String>.from(
+          row['participant_ids'] as List? ?? [],
+        );
         if (participantIds.contains(a) && participantIds.contains(b)) {
           return row['id'] as String;
         }
@@ -26,77 +30,114 @@ class ChatRepository {
   Future<String> getOrCreateThreadId(String a, String b) async {
     final existing = await _findThreadId(a, b);
     if (existing != null) {
-      log('ChatRepository.getOrCreateThreadId found existing thread id=$existing for users $a, $b');
+      log(
+        'ChatRepository.getOrCreateThreadId found existing thread id=$existing for users $a, $b',
+      );
       return existing;
     }
     final cid = const Uuid().v4();
-    log('ChatRepository.getOrCreateThreadId creating new thread id=$cid for users $a, $b');
-    await supabase.from(K.chats).insert({
-      'id': cid, 'participant_ids': [a, b],
+    log(
+      'ChatRepository.getOrCreateThreadId creating new thread id=$cid for users $a, $b',
+    );
+    await supabase.from(Repository.chats).insert({
+      'id': cid,
+      'participant_ids': [a, b],
     });
     return cid;
   }
 
   Future<void> _ensureThread(String cid, String a, String b) async {
-    await supabase.from(K.chats).upsert({
-      'id': cid, 'participant_ids': [a, b],
+    await supabase.from(Repository.chats).upsert({
+      'id': cid,
+      'participant_ids': [a, b],
     }, onConflict: 'id');
   }
 
-  Stream<List<MessageModel>> streamMessages(String cid) =>
-      supabase.from(K.messages).stream(primaryKey: ['id'])
-          .eq('chat_id', cid).order('sent_at', ascending: true)
-          .map((d) => d.map((e) => MessageModel.fromMap(e)).toList());
+  Stream<List<MessageModel>> streamMessages(String cid) => supabase
+      .from(Repository.messages)
+      .stream(primaryKey: ['id'])
+      .eq('chat_id', cid)
+      .order('sent_at', ascending: true)
+      .map((d) => d.map((e) => MessageModel.fromMap(e)).toList());
 
-  Stream<List<ChatThread>> streamThreads(String uid) =>
-      supabase.from(K.chats).stream(primaryKey: ['id'])
-          .order('last_message_at', ascending: false)
-          .map((d) => d.map((e) => ChatThread.fromMap(e))
-              .where((t) => t.participantIds.contains(uid)).toList());
+  Stream<List<ChatThread>> streamThreads(String uid) => supabase
+      .from(Repository.chats)
+      .stream(primaryKey: ['id'])
+      .order('last_message_at', ascending: false)
+      .map(
+        (d) => d
+            .map((e) => ChatThread.fromMap(e))
+            .where((t) => t.participantIds.contains(uid))
+            .toList(),
+      );
 
   Future<String> sendText({
-    String? cid, required String senderId,
-    required String otherUid, required String text,
+    String? cid,
+    required String senderId,
+    required String otherUid,
+    required String text,
   }) async {
     final finalCid = cid ?? await getOrCreateThreadId(senderId, otherUid);
-    log('ChatRepository.sendText using cid=$finalCid senderId=$senderId otherUid=$otherUid text="${text.trim()}"');
+    log(
+      'ChatRepository.sendText using cid=$finalCid senderId=$senderId otherUid=$otherUid text="${text.trim()}"',
+    );
     await _ensureThread(finalCid, senderId, otherUid);
-    await supabase.from(K.messages).insert({
-      'chat_id': finalCid, 'sender_id': senderId, 'text': text.trim(), 'type': 'text',
+    await supabase.from(Repository.messages).insert({
+      'chat_id': finalCid,
+      'sender_id': senderId,
+      'text': text.trim(),
+      'type': 'text',
     });
     await _updatePreview(cid: finalCid, senderId: senderId, last: text.trim());
     return finalCid;
   }
 
   Future<String> sendImage({
-    String? cid, required String senderId,
-    required String otherUid, required File file,
+    String? cid,
+    required String senderId,
+    required String otherUid,
+    required File file,
   }) async {
     final finalCid = cid ?? await getOrCreateThreadId(senderId, otherUid);
-    log('ChatRepository.sendImage using cid=$finalCid senderId=$senderId otherUid=$otherUid file=${file.path}');
+    log(
+      'ChatRepository.sendImage using cid=$finalCid senderId=$senderId otherUid=$otherUid file=${file.path}',
+    );
     await _ensureThread(finalCid, senderId, otherUid);
     final url = await _uploadChatImage(finalCid, file);
-    await supabase.from(K.messages).insert({
-      'chat_id': finalCid, 'sender_id': senderId, 'image_url': url, 'type': 'image',
+    await supabase.from(Repository.messages).insert({
+      'chat_id': finalCid,
+      'sender_id': senderId,
+      'image_url': url,
+      'type': 'image',
     });
     await _updatePreview(cid: finalCid, senderId: senderId, last: '📷 Photo');
     return finalCid;
   }
 
   Future<void> _updatePreview({
-    required String cid, required String senderId, required String last}) async {
-    await supabase.from(K.chats).update({
-      'last_message': last, 'last_sender_id': senderId,
-      'last_message_at': DateTime.now().toIso8601String(),
-    }).eq('id', cid);
+    required String cid,
+    required String senderId,
+    required String last,
+  }) async {
+    await supabase
+        .from(Repository.chats)
+        .update({
+          'last_message': last,
+          'last_sender_id': senderId,
+          'last_message_at': DateTime.now().toIso8601String(),
+        })
+        .eq('id', cid);
   }
 
   Future<String> _uploadChatImage(String cid, File file) async {
-    final ext  = p.extension(file.path).replaceFirst('.', '').toLowerCase();
+    final ext = p.extension(file.path).replaceFirst('.', '').toLowerCase();
     final name = '${const Uuid().v4()}.${ext.isEmpty ? "jpg" : ext}';
     final path = 'chats/$cid/$name';
-    await supabase.storage.from(K.chatImagesBucket).upload(path, file,
-        fileOptions: const FileOptions(upsert: false));
-    return supabase.storage.from(K.chatImagesBucket).getPublicUrl(path);
+    await supabase.storage
+        .from(Repository.chatImagesBucket)
+        .upload(path, file, fileOptions: const FileOptions(upsert: false));
+    return supabase.storage
+        .from(Repository.chatImagesBucket)
+        .getPublicUrl(path);
   }
 }

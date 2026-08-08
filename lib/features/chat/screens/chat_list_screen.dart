@@ -99,7 +99,7 @@ class ChatListScreen extends ConsumerWidget {
                               color: other.color,
                               size: 48,
                               imageUrl: other.avatarUrl,
-                              dot: true,
+                              dot: false,
                             ),
                             const SizedBox(width: 12),
                             Expanded(

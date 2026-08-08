@@ -43,20 +43,22 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
     final state = ref.watch(adminUsersProvider);
 
     return SafeArea(
-      child: Column(children: [
-        const AdminHeader(
-          title: 'Manage Users',
-          icon: Icons.people_rounded,
-          subtitle: 'View and remove registered users',
-        ),
-        const Divider(height: 1),
-        AdminSearchBar(
-          controller: _searchCtrl,
-          hint: 'Search by name, batch or roll ID…',
-          onChanged: (v) => ref.read(adminUsersProvider.notifier).search(v),
-        ),
-        Expanded(child: _buildBody(state)),
-      ]),
+      child: Column(
+        children: [
+          const AdminHeader(
+            title: 'Manage Users',
+            icon: Icons.people_rounded,
+            subtitle: 'View and remove registered users',
+          ),
+          // const Divider(height: 1),
+          AdminSearchBar(
+            controller: _searchCtrl,
+            hint: 'Search by name, batch or roll ID…',
+            onChanged: (v) => ref.read(adminUsersProvider.notifier).search(v),
+          ),
+          Expanded(child: _buildBody(state)),
+        ],
+      ),
     );
   }
 
@@ -71,17 +73,29 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            const Icon(Icons.error_outline_rounded, color: Colors.red, size: 48),
-            const SizedBox(height: 12),
-            Text('Error: ${state.error}', style: T.small, textAlign: TextAlign.center),
-            const SizedBox(height: 16),
-            ElevatedButton.icon(
-              onPressed: () => ref.read(adminUsersProvider.notifier).refresh(),
-              icon: const Icon(Icons.refresh_rounded),
-              label: const Text('Retry'),
-            ),
-          ]),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(
+                Icons.error_outline_rounded,
+                color: Colors.red,
+                size: 48,
+              ),
+              const SizedBox(height: 12),
+              Text(
+                'Error: ${state.error}',
+                style: T.small,
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 16),
+              ElevatedButton.icon(
+                onPressed: () =>
+                    ref.read(adminUsersProvider.notifier).refresh(),
+                icon: const Icon(Icons.refresh_rounded),
+                label: const Text('Retry'),
+              ),
+            ],
+          ),
         ),
       );
     }
@@ -90,18 +104,20 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
     if (state.items.isEmpty) {
       return RefreshIndicator(
         onRefresh: () => ref.read(adminUsersProvider.notifier).refresh(),
-        child: ListView(children: [
-          AdminEmptyState(
-            icon: state.query.isEmpty
-                ? Icons.people_outline_rounded
-                : Icons.search_off_rounded,
-            color: AppColors.textMuted,
-            title: state.query.isEmpty ? 'No Users Yet' : 'No results',
-            subtitle: state.query.isEmpty
-                ? 'Registered users will appear here.'
-                : 'No users match "${state.query}".',
-          ),
-        ]),
+        child: ListView(
+          children: [
+            AdminEmptyState(
+              icon: state.query.isEmpty
+                  ? Icons.people_outline_rounded
+                  : Icons.search_off_rounded,
+              color: AppColors.textMuted,
+              title: state.query.isEmpty ? 'No Users Yet' : 'No results',
+              subtitle: state.query.isEmpty
+                  ? 'Registered users will appear here.'
+                  : 'No users match "${state.query}".',
+            ),
+          ],
+        ),
       );
     }
 
@@ -124,8 +140,10 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
               return Padding(
                 padding: const EdgeInsets.symmetric(vertical: 20),
                 child: Center(
-                  child: Text('• ${state.items.length} users loaded •',
-                      style: T.caption),
+                  child: Text(
+                    '• ${state.items.length} users loaded •',
+                    style: T.caption,
+                  ),
                 ),
               );
             }
@@ -158,34 +176,49 @@ class _UserTileState extends ConsumerState<_UserTile> {
       context: context,
       builder: (ctx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: Row(children: [
-          const Icon(Icons.warning_amber_rounded, color: Colors.red, size: 26),
-          const SizedBox(width: 8),
-          const Text('Delete User'),
-        ]),
+        title: Row(
+          children: [
+            const Icon(
+              Icons.warning_amber_rounded,
+              color: Colors.red,
+              size: 26,
+            ),
+            const SizedBox(width: 8),
+            const Text('Delete User'),
+          ],
+        ),
         content: RichText(
           text: TextSpan(
             style: T.b2.copyWith(color: AppColors.textDark),
             children: [
               const TextSpan(text: 'Are you sure you want to delete '),
-              TextSpan(text: widget.user.name,
-                  style: const TextStyle(fontWeight: FontWeight.w700)),
+              TextSpan(
+                text: widget.user.name,
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
               const TextSpan(
-                  text: '? This will also delete all their posts. This action cannot be undone.'),
+                text:
+                    '? This will also delete all their posts. This action cannot be undone.',
+              ),
             ],
           ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: Text('Cancel', style: T.b2.copyWith(color: AppColors.textMuted)),
+            child: Text(
+              'Cancel',
+              style: T.b2.copyWith(color: AppColors.textMuted),
+            ),
           ),
           ElevatedButton(
             onPressed: () => Navigator.pop(ctx, true),
             style: ElevatedButton.styleFrom(
               backgroundColor: Colors.red.shade700,
               foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
               elevation: 0,
             ),
             child: const Text('Delete'),
@@ -209,6 +242,8 @@ class _UserTileState extends ConsumerState<_UserTile> {
         AppToast.error('Failed to delete user: $e');
         setState(() => _deleting = false);
       }
+    } finally {
+      setState(() => _deleting = false);
     }
   }
 
@@ -237,55 +272,109 @@ class _UserTileState extends ConsumerState<_UserTile> {
         color: AppColors.surface,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: AppColors.border),
-        boxShadow: [BoxShadow(
+        boxShadow: [
+          BoxShadow(
             color: AppColors.primary.withValues(alpha: 0.04),
-            blurRadius: 6, offset: const Offset(0, 1))],
+            blurRadius: 6,
+            offset: const Offset(0, 1),
+          ),
+        ],
       ),
       padding: const EdgeInsets.all(14),
-      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        AvatarWidget(initials: u.initials, color: u.color, size: 46),
-        const SizedBox(width: 12),
-        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
-            Expanded(child: Text(u.name, style: T.t2, overflow: TextOverflow.ellipsis)),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-              decoration: BoxDecoration(
-                color: statusColor.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(20),
-              ),
-              child: Text(statusLabel,
-                  style: T.caption.copyWith(color: statusColor, fontWeight: FontWeight.w600)),
-            ),
-          ]),
-          const SizedBox(height: 2),
-          Text(u.email, style: T.caption, overflow: TextOverflow.ellipsis),
-          const SizedBox(height: 6),
-          Row(children: [
-            BatchPill(batch: u.batch),
-            if (u.rollId != null) ...[
-              const SizedBox(width: 6),
-              Text(u.rollId!, style: T.caption.copyWith(color: AppColors.primary)),
-            ],
-            const Spacer(),
-            Text('Joined ${formatJoinDate(u.createdAt)}', style: T.caption),
-          ]),
-        ])),
-        const SizedBox(width: 8),
-        _deleting
-            ? const SizedBox(width: 36, height: 36,
-                child: Center(child: SizedBox(width: 20, height: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2))))
-            : IconButton(
-                onPressed: _confirmDelete,
-                icon: const Icon(Icons.delete_outline_rounded, color: Colors.red, size: 22),
-                tooltip: 'Delete user',
-                style: IconButton.styleFrom(
-                  backgroundColor: Colors.red.withValues(alpha: 0.08),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          AvatarWidget(initials: u.initials, color: u.color, size: 46),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        u.name,
+                        style: T.t2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: statusColor.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Text(
+                        statusLabel,
+                        style: T.caption.copyWith(
+                          color: statusColor,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-              ),
-      ]),
+                const SizedBox(height: 2),
+                Text(
+                  u.email,
+                  style: T.caption,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                const SizedBox(height: 6),
+                Row(
+                  children: [
+                    BatchPill(batch: u.batch),
+                    if (u.rollId != null) ...[
+                      const SizedBox(width: 6),
+                      Text(
+                        u.rollId!,
+                        style: T.caption.copyWith(color: AppColors.primary),
+                      ),
+                    ],
+                    const Spacer(),
+                    Text(
+                      'Joined ${formatJoinDate(u.createdAt)}',
+                      style: T.caption,
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          _deleting
+              ? const SizedBox(
+                  width: 36,
+                  height: 36,
+                  child: Center(
+                    child: SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                  ),
+                )
+              : IconButton(
+                  onPressed: _confirmDelete,
+                  icon: const Icon(
+                    Icons.delete_outline_rounded,
+                    color: Colors.red,
+                    size: 22,
+                  ),
+                  tooltip: 'Delete user',
+                  style: IconButton.styleFrom(
+                    backgroundColor: Colors.red.withValues(alpha: 0.08),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                  ),
+                ),
+        ],
+      ),
     );
   }
 }

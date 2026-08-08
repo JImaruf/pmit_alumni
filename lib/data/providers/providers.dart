@@ -3,15 +3,15 @@ import 'dart:developer';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import '../../core/services/session_service.dart';
-import '../../core/utils/toast_utils.dart';
-import '../models/message_model.dart';
-import '../models/post_model.dart';
-import '../models/user_model.dart';
-import '../repositories/auth_repository.dart';
-import '../repositories/chat_repository.dart';
-import '../repositories/post_repository.dart';
-import '../repositories/user_repository.dart';
+import 'package:pmit_alumni/core/services/session_service.dart';
+import 'package:pmit_alumni/core/utils/toast_utils.dart';
+import 'package:pmit_alumni/data/models/message_model.dart';
+import 'package:pmit_alumni/data/models/post_model.dart';
+import 'package:pmit_alumni/data/models/user_model.dart';
+import 'package:pmit_alumni/data/repositories/auth_repository.dart';
+import 'package:pmit_alumni/data/repositories/chat_repository.dart';
+import 'package:pmit_alumni/data/repositories/post_repository.dart';
+import 'package:pmit_alumni/data/repositories/user_repository.dart';
 
 // ── Repos ─────────────────────────────────────────────────────────
 
@@ -58,14 +58,14 @@ final threadsProvider = StreamProvider.family<List<ChatThread>, String>(
 
 final searchQueryProvider = StateProvider<String>((_) => '');
 
-final searchResultsProvider =
-    FutureProvider.autoDispose.family<List<UserModel>, String>((ref, q) async {
-  final me = ref.read(meProvider);
-  if (q.trim().isEmpty) {
-    return ref.read(userRepoProvider).fetchAll(excludeId: me?.id);
-  }
-  return ref.read(userRepoProvider).search(q, excludeId: me?.id);
-});
+final searchResultsProvider = FutureProvider.autoDispose
+    .family<List<UserModel>, String>((ref, q) async {
+      final me = ref.read(meProvider);
+      if (q.trim().isEmpty) {
+        return ref.read(userRepoProvider).fetchAll(excludeId: me?.id);
+      }
+      return ref.read(userRepoProvider).search(q, excludeId: me?.id);
+    });
 
 // ── Admin: Pending users stream ───────────────────────────────────
 
@@ -81,10 +81,10 @@ final allGeneralUsersProvider = StreamProvider<List<UserModel>>(
 
 // ── Admin: Pending search (server-side ilike) ─────────────────────
 
-final pendingSearchProvider =
-    FutureProvider.autoDispose.family<List<UserModel>, String>((ref, query) {
-  return ref.read(userRepoProvider).fetchPendingUsersSearch(query);
-});
+final pendingSearchProvider = FutureProvider.autoDispose
+    .family<List<UserModel>, String>((ref, query) {
+      return ref.read(userRepoProvider).fetchPendingUsersSearch(query);
+    });
 
 // ── Admin: Paginated Users state & notifier ───────────────────────
 
@@ -115,16 +115,15 @@ class AdminUsersPaginatedState {
     String? error,
     int? currentPage,
     String? query,
-  }) =>
-      AdminUsersPaginatedState(
-        items: items ?? this.items,
-        isLoading: isLoading ?? this.isLoading,
-        isLoadingMore: isLoadingMore ?? this.isLoadingMore,
-        hasMore: hasMore ?? this.hasMore,
-        error: error ?? this.error,
-        currentPage: currentPage ?? this.currentPage,
-        query: query ?? this.query,
-      );
+  }) => AdminUsersPaginatedState(
+    items: items ?? this.items,
+    isLoading: isLoading ?? this.isLoading,
+    isLoadingMore: isLoadingMore ?? this.isLoadingMore,
+    hasMore: hasMore ?? this.hasMore,
+    error: error ?? this.error,
+    currentPage: currentPage ?? this.currentPage,
+    query: query ?? this.query,
+  );
 }
 
 class AdminUsersNotifier extends StateNotifier<AdminUsersPaginatedState> {
@@ -178,6 +177,7 @@ class AdminUsersNotifier extends StateNotifier<AdminUsersPaginatedState> {
 
   /// Removes a user from the local list immediately after deletion.
   void removeUser(String id) {
+    print("lskdjflksa");
     state = state.copyWith(
       items: state.items.where((u) => u.id != id).toList(),
     );
@@ -209,8 +209,8 @@ class AdminUsersNotifier extends StateNotifier<AdminUsersPaginatedState> {
 
 final adminUsersProvider =
     StateNotifierProvider<AdminUsersNotifier, AdminUsersPaginatedState>(
-  (ref) => AdminUsersNotifier(ref.read(userRepoProvider)),
-);
+      (ref) => AdminUsersNotifier(ref.read(userRepoProvider)),
+    );
 
 // ── Paginated Feed state & notifier (Used by Public & Admin) ──────
 
@@ -241,16 +241,15 @@ class FeedPaginatedState {
     String? error,
     int? currentPage,
     String? query,
-  }) =>
-      FeedPaginatedState(
-        items: items ?? this.items,
-        isLoading: isLoading ?? this.isLoading,
-        isLoadingMore: isLoadingMore ?? this.isLoadingMore,
-        hasMore: hasMore ?? this.hasMore,
-        error: error ?? this.error,
-        currentPage: currentPage ?? this.currentPage,
-        query: query ?? this.query,
-      );
+  }) => FeedPaginatedState(
+    items: items ?? this.items,
+    isLoading: isLoading ?? this.isLoading,
+    isLoadingMore: isLoadingMore ?? this.isLoadingMore,
+    hasMore: hasMore ?? this.hasMore,
+    error: error ?? this.error,
+    currentPage: currentPage ?? this.currentPage,
+    query: query ?? this.query,
+  );
 }
 
 class FeedNotifier extends StateNotifier<FeedPaginatedState> {
@@ -259,8 +258,7 @@ class FeedNotifier extends StateNotifier<FeedPaginatedState> {
   static const int _pageSize = 20;
   Timer? _debounce;
 
-  FeedNotifier(this._repo, this._myUid)
-      : super(const FeedPaginatedState()) {
+  FeedNotifier(this._repo, this._myUid) : super(const FeedPaginatedState()) {
     _load(page: 0, query: '');
   }
 
@@ -316,15 +314,15 @@ class FeedNotifier extends StateNotifier<FeedPaginatedState> {
   void toggleLikeOptimistically(String postId) {
     final idx = state.items.indexWhere((p) => p.id == postId);
     if (idx == -1) return;
-    
+
     final post = state.items[idx];
     final isLiked = post.isLikedByMe;
-    
+
     final updated = post.copyWith(
       likeCount: post.likeCount + (isLiked ? -1 : 1),
       isLikedByMe: !isLiked,
     );
-    
+
     final newItems = List<PostModel>.from(state.items);
     newItems[idx] = updated;
     state = state.copyWith(items: newItems);
@@ -334,10 +332,10 @@ class FeedNotifier extends StateNotifier<FeedPaginatedState> {
   void incrementCommentCountOptimistically(String postId) {
     final idx = state.items.indexWhere((p) => p.id == postId);
     if (idx == -1) return;
-    
+
     final post = state.items[idx];
     final updated = post.copyWith(commentCount: post.commentCount + 1);
-    
+
     final newItems = List<PostModel>.from(state.items);
     newItems[idx] = updated;
     state = state.copyWith(items: newItems);
@@ -368,24 +366,26 @@ class FeedNotifier extends StateNotifier<FeedPaginatedState> {
   }
 }
 
-final feedProvider = StateNotifierProvider.family<FeedNotifier,
-    FeedPaginatedState, String>(
-  (ref, myUid) => FeedNotifier(ref.read(postRepoProvider), myUid),
-);
+final feedProvider =
+    StateNotifierProvider.family<FeedNotifier, FeedPaginatedState, String>(
+      (ref, myUid) => FeedNotifier(ref.read(postRepoProvider), myUid),
+    );
 
-final adminFeedProvider = StateNotifierProvider.family<FeedNotifier,
-    FeedPaginatedState, String>(
-  (ref, myUid) => FeedNotifier(ref.read(postRepoProvider), myUid),
-);
+final adminFeedProvider =
+    StateNotifierProvider.family<FeedNotifier, FeedPaginatedState, String>(
+      (ref, myUid) => FeedNotifier(ref.read(postRepoProvider), myUid),
+    );
 
 // ── Alumni List FutureProvider (For Companies/Dashboard) ──────────
 
-final alumniListProvider = FutureProvider.family<List<UserModel>, String>((ref, excludeId) async {
+final alumniListProvider = FutureProvider.family<List<UserModel>, String>((
+  ref,
+  excludeId,
+) async {
   return ref.read(userRepoProvider).fetchAll(excludeId: excludeId);
 });
 
 // ── Auth notifier ─────────────────────────────────────────────────
-
 
 class AuthNotifier extends StateNotifier<AsyncValue<UserModel?>> {
   final AuthRepository _repo;
@@ -421,16 +421,25 @@ class AuthNotifier extends StateNotifier<AsyncValue<UserModel?>> {
   }
 
   Future<String?> signUp({
-    required String name, required String email,
-    required String password, required String batch,
-    String? rollId, String? mobile,
+    required String name,
+    required String email,
+    required String password,
+    required String batch,
+    String? rollId,
+    String? mobile,
   }) async {
-    log('AuthNotifier.signUp called with name=$name, email=$email, batch=$batch, rollId=$rollId, mobile=$mobile');
+    log(
+      'AuthNotifier.signUp called with name=$name, email=$email, batch=$batch, rollId=$rollId, mobile=$mobile',
+    );
     state = const AsyncValue.loading();
     try {
       await _repo.signUp(
-        name: name, email: email, password: password,
-        batch: batch, rollId: rollId, mobile: mobile,
+        name: name,
+        email: email,
+        password: password,
+        batch: batch,
+        rollId: rollId,
+        mobile: mobile,
       );
       log('AuthNotifier.signUp succeeded — user is pending approval');
       // Stay logged out; user must wait for admin approval
@@ -467,7 +476,7 @@ class AuthNotifier extends StateNotifier<AsyncValue<UserModel?>> {
       // Save session to Hive based on Remember Me preference
       await SessionService.saveSession(
         rememberMe: rememberMe,
-        role: u.isAdmin ? SessionService.roleAdmin : SessionService.roleAlumni,
+        // role: u.isAdmin ? SessionService.roleAdmin : SessionService.roleAlumni,
         userId: u.id,
         email: email,
       );
@@ -492,30 +501,48 @@ class AuthNotifier extends StateNotifier<AsyncValue<UserModel?>> {
 
   Future<void> signOut() async {
     // Clear the Hive session first so the Remember Me gate resets
-    await SessionService.clearSession();
     await _repo.signOut();
+    await SessionService.clearSession();
     _ref.read(meProvider.notifier).state = null;
+    _ref.invalidate(adminUsersProvider);
+    _ref.invalidate(pendingUsersProvider);
+    _ref.invalidate(adminFeedProvider);
     state = const AsyncValue.data(null);
     AppToast.logout();
   }
 
   String _parse(String m) {
-    if (m.contains('PENDING_APPROVAL'))    return 'PENDING_APPROVAL';
-    if (m.contains('ACCOUNT_REJECTED'))    return 'Your account has been rejected by the admin.';
-    if (m.contains('already registered'))  return 'Email is already registered.';
-    if (m.contains('Invalid login'))       return 'Incorrect email or password.';
-    if (m.contains('invalid_credentials')) return 'Incorrect email or password.';
-    if (m.contains('Email not confirmed')) return 'Please confirm your email first.';
-    if (m.contains('Password should'))     return 'Password must be at least 6 characters.';
-    if (m.contains('network'))             return 'Network error. Please check your connection.';
-    if (m.contains('user not found') || m.contains('User not found')) return 'No account found with this email.';
-    if (m.toLowerCase().contains('invalid email') || m.toLowerCase().contains('email address is invalid') || m.toLowerCase().contains('email format')) {
+    if (m.contains('PENDING_APPROVAL')) return 'PENDING_APPROVAL';
+    if (m.contains('ACCOUNT_REJECTED')) {
+      return 'Your account has been rejected by the admin.';
+    }
+    if (m.contains('already registered')) return 'Email is already registered.';
+    if (m.contains('Invalid login')) return 'Incorrect email or password.';
+    if (m.contains('invalid_credentials')) {
+      return 'Incorrect email or password.';
+    }
+    if (m.contains('Email not confirmed')) {
+      return 'Please confirm your email first.';
+    }
+    if (m.contains('Password should')) {
+      return 'Password must be at least 6 characters.';
+    }
+    if (m.contains('network')) {
+      return 'Network error. Please check your connection.';
+    }
+    if (m.contains('user not found') || m.contains('User not found')) {
+      return 'No account found with this email.';
+    }
+    if (m.toLowerCase().contains('invalid email') ||
+        m.toLowerCase().contains('email address is invalid') ||
+        m.toLowerCase().contains('email format')) {
       return 'Invalid email address.';
     }
     return m;
   }
 }
 
-final authProvider = StateNotifierProvider<AuthNotifier, AsyncValue<UserModel?>>(
-  (ref) => AuthNotifier(ref.read(authRepoProvider), ref),
-);
+final authProvider =
+    StateNotifierProvider<AuthNotifier, AsyncValue<UserModel?>>(
+      (ref) => AuthNotifier(ref.read(authRepoProvider), ref),
+    );

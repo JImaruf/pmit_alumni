@@ -1,57 +1,76 @@
 import 'dart:developer';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import '../../core/constants/app_constants.dart';
-import '../../core/utils/utils.dart';
-import '../models/user_model.dart';
+import 'package:pmit_alumni/core/constants/app_constants.dart';
+import 'package:pmit_alumni/core/utils/utils.dart';
+import 'package:pmit_alumni/data/models/user_model.dart';
 
 class AuthRepository {
-  User?    get currentUser    => supabase.auth.currentUser;
+  User? get currentUser => supabase.auth.currentUser;
   Session? get currentSession => supabase.auth.currentSession;
   Stream<AuthState> get authState => supabase.auth.onAuthStateChange;
 
   Future<UserModel> signUp({
-    required String name, required String email,
-    required String password, required String batch,
-    String? rollId, String? mobile,
+    required String name,
+    required String email,
+    required String password,
+    required String batch,
+    String? rollId,
+    String? mobile,
   }) async {
-    final trimmedEmail  = email.trim();
-    final trimmedName   = name.trim();
-    final trimmedRoll   = rollId?.trim();
+    final trimmedEmail = email.trim();
+    final trimmedName = name.trim();
+    final trimmedRoll = rollId?.trim();
     final trimmedMobile = mobile?.trim();
     final res = await supabase.auth.signUp(
-      email: trimmedEmail, password: password,
+      email: trimmedEmail,
+      password: password,
       data: {'name': trimmedName},
     );
     log('AuthRepository.signUp response user=${res.user}');
-    if (res.user == null) throw Exception('Sign up failed. Response user is null.');
+    if (res.user == null)
+      throw Exception('Sign up failed. Response user is null.');
     final uid = res.user!.id;
-    final ci  = DateTime.now().millisecond % 6;
+    final ci = DateTime.now().millisecond % 6;
     final row = {
       'id': uid, 'name': trimmedName, 'email': trimmedEmail,
       'roll_id': trimmedRoll?.isEmpty == true ? null : trimmedRoll,
       'batch': batch, 'color_index': ci, 'skills': <String>[],
       'mobile': trimmedMobile?.isEmpty == true ? null : trimmedMobile,
-      'status': 'pending',   // ← new users start as pending
+      'status': 'pending', // ← new users start as pending
       'is_admin': false,
     };
     log('AuthRepository.signUp upserting profile row=$row');
-    await supabase.from(K.profiles).upsert(row);
+    await supabase.from(Repository.profiles).upsert(row);
     // Sign out immediately so pending user can't access the app
     await supabase.auth.signOut();
     log('AuthRepository.signUp succeeded for uid=$uid, status=pending');
     return UserModel(
-      id: uid, name: trimmedName, email: trimmedEmail,
-      rollId: trimmedRoll, batch: batch, mobile: trimmedMobile,
-      colorIndex: ci, createdAt: DateTime.now(),
+      id: uid,
+      name: trimmedName,
+      email: trimmedEmail,
+      rollId: trimmedRoll,
+      batch: batch,
+      mobile: trimmedMobile,
+      colorIndex: ci,
+      createdAt: DateTime.now(),
       status: 'pending',
     );
   }
 
-  Future<UserModel> signIn({required String email, required String password}) async {
+  Future<UserModel> signIn({
+    required String email,
+    required String password,
+  }) async {
     final res = await supabase.auth.signInWithPassword(
-        email: email.trim(), password: password);
+      email: email.trim(),
+      password: password,
+    );
     if (res.user == null) throw Exception('Login failed.');
-    final row = await supabase.from(K.profiles).select().eq('id', res.user!.id).single();
+    final row = await supabase
+        .from(Repository.profiles)
+        .select()
+        .eq('id', res.user!.id)
+        .single();
     final user = UserModel.fromMap(row);
 
     // Admin can always log in
@@ -75,7 +94,11 @@ class AuthRepository {
     final uid = currentUser?.id;
     if (uid == null) return null;
     try {
-      final row = await supabase.from(K.profiles).select().eq('id', uid).single();
+      final row = await supabase
+          .from(Repository.profiles)
+          .select()
+          .eq('id', uid)
+          .single();
       final user = UserModel.fromMap(row);
       // If session lingered for a pending/rejected user, sign them out
       if (!user.isAdmin && user.status != 'approved') {
@@ -83,7 +106,8 @@ class AuthRepository {
         return null;
       }
       return user;
-    } catch (_) { return null; }
+    } catch (_) {
+      return null;
+    }
   }
 }
-

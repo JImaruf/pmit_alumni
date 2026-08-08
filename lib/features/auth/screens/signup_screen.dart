@@ -3,6 +3,7 @@ import 'dart:developer';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pmit_alumni/core/constants/app_constants.dart';
+import 'package:pmit_alumni/core/helper/pmit_batch_helper.dart';
 import 'package:pmit_alumni/core/theme/app_colors.dart';
 import 'package:pmit_alumni/core/theme/app_text_styles.dart';
 import 'package:pmit_alumni/core/utils/utils.dart';
@@ -24,7 +25,7 @@ class _State extends ConsumerState<SignupScreen> {
   final _pass = TextEditingController();
   final _confirm = TextEditingController();
 
-  String _batch = K.batches.first;
+  String _batch = PmitBatchHelper.batches.first;
   bool _obs = true, _loading = false, _registered = false;
   String? _err;
   ParsedRollId? _parsed;
@@ -147,13 +148,13 @@ class _State extends ConsumerState<SignupScreen> {
 
                   AppTextField(
                     label: 'Full Name *',
-                    hint: 'Md. Rahim Uddin',
+                    hint: 'Enter Your Name',
                     controller: _name,
                   ),
                   const SizedBox(height: 16),
                   AppTextField(
                     label: 'Email Address *',
-                    hint: 'your@email.com',
+                    hint: 'Enter Your Email',
                     controller: _email,
                     keyboardType: TextInputType.emailAddress,
                   ),
@@ -192,7 +193,7 @@ class _State extends ConsumerState<SignupScreen> {
                     decoration: _dropDeco(),
                     style: T.b1.copyWith(color: AppColors.textDark),
                     dropdownColor: AppColors.surface,
-                    items: K.batches
+                    items: PmitBatchHelper.batches
                         .map((b) => DropdownMenuItem(value: b, child: Text(b)))
                         .toList(),
                     onChanged: (v) => setState(() => _batch = v!),

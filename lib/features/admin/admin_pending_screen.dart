@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../core/theme/app_colors.dart';
-import '../../core/theme/app_text_styles.dart';
-import '../../core/utils/toast_utils.dart';
-import '../../data/models/user_model.dart';
-import '../../data/providers/providers.dart';
-import '../../widgets/common_widgets.dart';
+import 'package:pmit_alumni/core/theme/app_colors.dart';
+import 'package:pmit_alumni/core/theme/app_text_styles.dart';
+import 'package:pmit_alumni/core/utils/toast_utils.dart';
+import 'package:pmit_alumni/data/models/user_model.dart';
+import 'package:pmit_alumni/data/providers/providers.dart';
+import 'package:pmit_alumni/widgets/common_widgets.dart';
 import 'admin_widgets.dart';
 
 class AdminPendingScreen extends ConsumerStatefulWidget {
@@ -27,24 +27,26 @@ class _AdminPendingScreenState extends ConsumerState<AdminPendingScreen> {
   @override
   Widget build(BuildContext context) {
     return SafeArea(
-      child: Column(children: [
-        const AdminHeader(
-          title: 'Pending Approvals',
-          icon: Icons.pending_actions_rounded,
-          subtitle: 'Review and approve new user registrations',
-        ),
-        const Divider(height: 1),
-        AdminSearchBar(
-          controller: _searchCtrl,
-          hint: 'Search by name, batch or roll ID…',
-          onChanged: (v) => setState(() => _query = v.trim()),
-        ),
-        Expanded(
-          child: _query.isEmpty
-              ? _StreamBody(query: _query)
-              : _SearchBody(query: _query),
-        ),
-      ]),
+      child: Column(
+        children: [
+          const AdminHeader(
+            title: 'Pending Approvals',
+            icon: Icons.pending_actions_rounded,
+            subtitle: 'Review and approve new user registrations',
+          ),
+          // const Divider(height: 1),
+          AdminSearchBar(
+            controller: _searchCtrl,
+            hint: 'Search by name, batch or roll ID…',
+            onChanged: (v) => setState(() => _query = v.trim()),
+          ),
+          Expanded(
+            child: _query.isEmpty
+                ? _StreamBody(query: _query)
+                : _SearchBody(query: _query),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -64,14 +66,16 @@ class _StreamBody extends ConsumerWidget {
       data: (users) => users.isEmpty
           ? RefreshIndicator(
               onRefresh: () async => ref.invalidate(pendingUsersProvider),
-              child: ListView(children: const [
-                AdminEmptyState(
-                  icon: Icons.check_circle_outline_rounded,
-                  color: Colors.green,
-                  title: 'All caught up!',
-                  subtitle: 'No pending registrations at the moment.',
-                ),
-              ]),
+              child: ListView(
+                children: const [
+                  AdminEmptyState(
+                    icon: Icons.check_circle_outline_rounded,
+                    color: Colors.green,
+                    title: 'All caught up!',
+                    subtitle: 'No pending registrations at the moment.',
+                  ),
+                ],
+              ),
             )
           : RefreshIndicator(
               onRefresh: () async => ref.invalidate(pendingUsersProvider),
@@ -139,9 +143,11 @@ class _PendingUserCardState extends ConsumerState<_PendingUserCard> {
       // Stream auto-refreshes; also trigger refresh on the paginated users list
       ref.invalidate(pendingUsersProvider);
       if (mounted) {
-        AppToast.success(approve
-            ? '${widget.user.name} approved successfully!'
-            : '${widget.user.name} has been rejected.');
+        AppToast.success(
+          approve
+              ? '${widget.user.name} approved successfully!'
+              : '${widget.user.name} has been rejected.',
+        );
       }
     } catch (e) {
       if (mounted) {
@@ -160,83 +166,126 @@ class _PendingUserCardState extends ConsumerState<_PendingUserCard> {
         color: AppColors.surface,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: const Color(0xFFFFD54F), width: 1.5),
-        boxShadow: [BoxShadow(
+        boxShadow: [
+          BoxShadow(
             color: AppColors.primary.withValues(alpha: 0.06),
-            blurRadius: 8, offset: const Offset(0, 2))],
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
       ),
       padding: const EdgeInsets.all(16),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          AvatarWidget(initials: u.initials, color: u.color, size: 48),
-          const SizedBox(width: 12),
-          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(u.name, style: T.t1),
-            const SizedBox(height: 2),
-            Text(u.email, style: T.caption),
-            const SizedBox(height: 6),
-            Row(children: [
-              BatchPill(batch: u.batch),
-              if (u.rollId != null) ...[
-                const SizedBox(width: 6),
-                _StatusChip(label: u.rollId!, color: AppColors.primary),
-              ],
-            ]),
-          ])),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-            decoration: BoxDecoration(
-              color: const Color(0xFFFFF8E1),
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: const Color(0xFFFFD54F)),
-            ),
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              const Icon(Icons.hourglass_top_rounded, size: 12, color: Color(0xFFF57F17)),
-              const SizedBox(width: 4),
-              Text('Pending', style: T.caption.copyWith(
-                  color: const Color(0xFFF57F17), fontWeight: FontWeight.w600)),
-            ]),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              AvatarWidget(initials: u.initials, color: u.color, size: 48),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(u.name, style: T.t1),
+                    const SizedBox(height: 2),
+                    Text(u.email, style: T.caption),
+                    const SizedBox(height: 6),
+                    Row(
+                      children: [
+                        BatchPill(batch: u.batch),
+                        if (u.rollId != null) ...[
+                          const SizedBox(width: 6),
+                          _StatusChip(
+                            label: u.rollId!,
+                            color: AppColors.primary,
+                          ),
+                        ],
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFFF8E1),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: const Color(0xFFFFD54F)),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.hourglass_top_rounded,
+                      size: 12,
+                      color: Color(0xFFF57F17),
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      'Pending',
+                      style: T.caption.copyWith(
+                        color: const Color(0xFFF57F17),
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
-        ]),
-        const SizedBox(height: 6),
-        Text('Registered: ${formatJoinDate(u.createdAt)}', style: T.caption),
-        const SizedBox(height: 14),
-        if (_loading)
-          const Center(child: Padding(
-            padding: EdgeInsets.symmetric(vertical: 8),
-            child: CircularProgressIndicator(),
-          ))
-        else
-          Row(children: [
-            Expanded(
-              child: OutlinedButton.icon(
-                onPressed: () => _act(false),
-                icon: const Icon(Icons.close_rounded, size: 18),
-                label: const Text('Reject'),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: Colors.red.shade700,
-                  side: BorderSide(color: Colors.red.shade300),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                ),
+          const SizedBox(height: 6),
+          Text('Registered: ${formatJoinDate(u.createdAt)}', style: T.caption),
+          const SizedBox(height: 14),
+          if (_loading)
+            const Center(
+              child: Padding(
+                padding: EdgeInsets.symmetric(vertical: 8),
+                child: CircularProgressIndicator(),
               ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: ElevatedButton.icon(
-                onPressed: () => _act(true),
-                icon: const Icon(Icons.check_rounded, size: 18),
-                label: const Text('Approve'),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.green.shade600,
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                  elevation: 0,
+            )
+          else
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: () => _act(false),
+                    icon: const Icon(Icons.close_rounded, size: 18),
+                    label: const Text('Reject'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: Colors.red.shade700,
+                      side: BorderSide(color: Colors.red.shade300),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                    ),
+                  ),
                 ),
-              ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: ElevatedButton.icon(
+                    onPressed: () => _act(true),
+                    icon: const Icon(Icons.check_rounded, size: 18),
+                    label: const Text('Approve'),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.green.shade600,
+                      foregroundColor: Colors.white,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      elevation: 0,
+                    ),
+                  ),
+                ),
+              ],
             ),
-          ]),
-      ]),
+        ],
+      ),
     );
   }
 }
@@ -253,7 +302,9 @@ class _StatusChip extends StatelessWidget {
       color: color.withValues(alpha: 0.1),
       borderRadius: BorderRadius.circular(20),
     ),
-    child: Text(label, style: T.caption.copyWith(
-        color: color, fontWeight: FontWeight.w600)),
+    child: Text(
+      label,
+      style: T.caption.copyWith(color: color, fontWeight: FontWeight.w600),
+    ),
   );
 }

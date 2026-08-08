@@ -25,6 +25,7 @@ class _State extends ConsumerState<LoginScreen> {
   void initState() {
     super.initState();
     _rememberMe = SessionService.rememberMe;
+    _isAdmin = SessionService.savedRole == SessionService.roleAdmin;
     if (_rememberMe) {
       _email.text = SessionService.savedEmail ?? '';
     }
@@ -133,21 +134,31 @@ class _State extends ConsumerState<LoginScreen> {
                         label: 'Alumni',
                         icon: Icons.school_rounded,
                         selected: !_isAdmin,
-                        onTap: () => setState(() {
-                          _isAdmin = false;
-                          _err = null;
-                          _pendingApproval = false;
-                        }),
+                        onTap: () async {
+                          await SessionService.updateRole(
+                            SessionService.roleAlumni,
+                          );
+                          setState(() {
+                            _isAdmin = false;
+                            _err = null;
+                            _pendingApproval = false;
+                          });
+                        },
                       ),
                       _TabBtn(
                         label: 'Admin',
                         icon: Icons.admin_panel_settings_rounded,
                         selected: _isAdmin,
-                        onTap: () => setState(() {
-                          _isAdmin = true;
-                          _err = null;
-                          _pendingApproval = false;
-                        }),
+                        onTap: () async {
+                          await SessionService.updateRole(
+                            SessionService.roleAdmin,
+                          );
+                          setState(() {
+                            _isAdmin = true;
+                            _err = null;
+                            _pendingApproval = false;
+                          });
+                        },
                       ),
                     ],
                   ),

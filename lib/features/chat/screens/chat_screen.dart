@@ -141,13 +141,14 @@ class _State extends ConsumerState<ChatScreen> {
               color: widget.other.color,
               size: 36,
               imageUrl: widget.other.avatarUrl,
-              dot: true,
+              dot: false,
             ),
             const SizedBox(width: 10),
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(widget.other.name, style: T.t2),
+                const SizedBox(height: 4),
                 Text(
                   widget.other.batch,
                   style: T.caption.copyWith(color: AppColors.success),

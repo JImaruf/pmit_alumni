@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:pmit_alumni/core/helper/pmit_batch_helper.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_text_styles.dart';
@@ -128,7 +129,10 @@ class _State extends ConsumerState<ProfileScreen> {
               SizedBox(width: 8),
               Expanded(
                 child: ElevatedButton(
-                  onPressed: () => Navigator.pop(ctx, true),
+                  onPressed: () async {
+                    await ref.read(authProvider.notifier).signOut();
+                    Navigator.pop(ctx, true);
+                  },
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppColors.primary,
                     foregroundColor: Colors.white,
@@ -145,9 +149,6 @@ class _State extends ConsumerState<ProfileScreen> {
         ],
       ),
     );
-    if (confirm == true) {
-      await ref.read(authProvider.notifier).signOut();
-    }
   }
 
   InputDecoration _dropDeco() => InputDecoration(
@@ -333,7 +334,7 @@ class _State extends ConsumerState<ProfileScreen> {
                     decoration: _dropDeco(),
                     style: T.b1.copyWith(color: AppColors.textDark),
                     dropdownColor: AppColors.surface,
-                    items: K.batches
+                    items: PmitBatchHelper.batches
                         .map((b) => DropdownMenuItem(value: b, child: Text(b)))
                         .toList(),
                     onChanged: (v) => setState(() => _batch = v!),
