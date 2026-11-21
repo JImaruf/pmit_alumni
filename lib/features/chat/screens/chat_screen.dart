@@ -11,6 +11,7 @@ import 'package:pmit_alumni/data/models/user_model.dart';
 import 'package:pmit_alumni/data/providers/providers.dart';
 import 'package:pmit_alumni/widgets/common_widgets.dart';
 import 'package:pmit_alumni/core/utils/toast_utils.dart';
+import '../../search/alumni_profile_screen.dart';
 
 class ChatScreen extends ConsumerStatefulWidget {
   final UserModel other;
@@ -134,28 +135,37 @@ class _State extends ConsumerState<ChatScreen> {
           ),
           onPressed: () => Navigator.pop(context),
         ),
-        title: Row(
-          children: [
-            AvatarWidget(
-              initials: widget.other.initials,
-              color: widget.other.color,
-              size: 36,
-              imageUrl: widget.other.avatarUrl,
-              dot: false,
+        title: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => AlumniProfileScreen(alumni: widget.other),
             ),
-            const SizedBox(width: 10),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(widget.other.name, style: T.t2),
-                const SizedBox(height: 4),
-                Text(
-                  widget.other.batch,
-                  style: T.caption.copyWith(color: AppColors.success),
-                ),
-              ],
-            ),
-          ],
+          ),
+          child: Row(
+            children: [
+              AvatarWidget(
+                initials: widget.other.initials,
+                color: widget.other.color,
+                size: 36,
+                imageUrl: widget.other.avatarUrl,
+                dot: false,
+              ),
+              const SizedBox(width: 10),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(widget.other.name, style: T.t2),
+                  const SizedBox(height: 4),
+                  Text(
+                    widget.other.batch,
+                    style: T.caption.copyWith(color: AppColors.success),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
         bottom: const PreferredSize(
           preferredSize: Size.fromHeight(1),
@@ -177,11 +187,20 @@ class _State extends ConsumerState<ChatScreen> {
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        AvatarWidget(
-                          initials: widget.other.initials,
-                          color: widget.other.color,
-                          size: 64,
-                          imageUrl: widget.other.avatarUrl,
+                        GestureDetector(
+                          onTap: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) =>
+                                  AlumniProfileScreen(alumni: widget.other),
+                            ),
+                          ),
+                          child: AvatarWidget(
+                            initials: widget.other.initials,
+                            color: widget.other.color,
+                            size: 64,
+                            imageUrl: widget.other.avatarUrl,
+                          ),
                         ),
                         const SizedBox(height: 12),
                         Text(

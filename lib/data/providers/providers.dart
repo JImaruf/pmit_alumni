@@ -86,6 +86,16 @@ final pendingSearchProvider = FutureProvider.autoDispose
       return ref.read(userRepoProvider).fetchPendingUsersSearch(query);
     });
 
+// ── Single User Provider ──────────────────────────────────────────
+
+final userByIdProvider = FutureProvider.family<UserModel?, String>((ref, uid) {
+  return ref.read(userRepoProvider).fetchUserById(uid);
+});
+
+final userStreamByIdProvider = StreamProvider.family<UserModel?, String>((ref, uid) {
+  return ref.read(userRepoProvider).streamUserById(uid);
+});
+
 // ── Admin: Paginated Users state & notifier ───────────────────────
 
 class AdminUsersPaginatedState {

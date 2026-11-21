@@ -113,7 +113,10 @@ class AdminEmptyState extends StatelessWidget {
   );
 }
 
-String formatJoinDate(DateTime dt) =>
-    '${dt.day}/${dt.month}/${dt.year}  '
-    '${dt.hour.toString().padLeft(2, '0')}:'
-    '${dt.minute.toString().padLeft(2, '0')}';
+String formatJoinDate(DateTime dt) {
+  final local = dt.toLocal();
+  final period = local.hour >= 12 ? 'PM' : 'AM';
+  final hour = local.hour % 12 == 0 ? 12 : local.hour % 12;
+  final minute = local.minute.toString().padLeft(2, '0');
+  return '${local.day}/${local.month}/${local.year} at $hour:$minute $period';
+}

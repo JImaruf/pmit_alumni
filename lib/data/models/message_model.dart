@@ -19,20 +19,10 @@ class MessageModel {
 
   String get timeLabel {
     final local = sentAt.toLocal();
-    final now = DateTime.now();
-    final isToday = local.year == now.year &&
-        local.month == now.month &&
-        local.day == now.day;
-    final yesterday = now.subtract(const Duration(days: 1));
-    final isYesterday = local.year == yesterday.year &&
-        local.month == yesterday.month &&
-        local.day == yesterday.day;
-
-    if (isToday) {
-      return '${local.hour.toString().padLeft(2, '0')}:${local.minute.toString().padLeft(2, '0')}';
-    }
-    if (isYesterday) return 'Yesterday';
-    return '${local.day}/${local.month}';
+    final period = local.hour >= 12 ? 'PM' : 'AM';
+    final hour = local.hour % 12 == 0 ? 12 : local.hour % 12;
+    final minute = local.minute.toString().padLeft(2, '0');
+    return '$hour:$minute $period';
   }
 
   factory MessageModel.fromMap(Map<String, dynamic> m) => MessageModel(

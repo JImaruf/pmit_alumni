@@ -6,6 +6,7 @@ import '../../core/utils/toast_utils.dart';
 import '../../data/models/user_model.dart';
 import '../../data/providers/providers.dart';
 import '../../widgets/common_widgets.dart';
+import '../search/alumni_profile_screen.dart';
 import 'admin_widgets.dart';
 
 class AdminUsersScreen extends ConsumerStatefulWidget {
@@ -280,100 +281,100 @@ class _UserTileState extends ConsumerState<_UserTile> {
           ),
         ],
       ),
-      padding: const EdgeInsets.all(14),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          AvatarWidget(initials: u.initials, color: u.color, size: 46),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(14),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) =>
+                  AlumniProfileScreen(alumni: u, showMessageButton: false),
+            ),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        u.name,
-                        style: T.t2,
+                AvatarWidget(initials: u.initials, color: u.color, size: 46),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              u.name,
+                              style: T.t2,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: statusColor.withValues(alpha: 0.12),
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            child: Text(
+                              statusLabel,
+                              style: T.caption.copyWith(
+                                color: statusColor,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        u.email,
+                        style: T.caption,
                         overflow: TextOverflow.ellipsis,
                       ),
-                    ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 3,
-                      ),
-                      decoration: BoxDecoration(
-                        color: statusColor.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: Text(
-                        statusLabel,
-                        style: T.caption.copyWith(
-                          color: statusColor,
-                          fontWeight: FontWeight.w600,
+                      const SizedBox(height: 6),
+                      Row(children: [BatchPill(batch: u.batch)]),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                _deleting
+                    ? const SizedBox(
+                        width: 36,
+                        height: 36,
+                        child: Center(
+                          child: SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          ),
+                        ),
+                      )
+                    : IconButton(
+                        onPressed: _confirmDelete,
+                        icon: const Icon(
+                          Icons.delete_outline_rounded,
+                          color: Colors.red,
+                          size: 22,
+                        ),
+                        tooltip: 'Delete user',
+                        style: IconButton.styleFrom(
+                          backgroundColor: Colors.red.withValues(alpha: 0.08),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10),
+                          ),
                         ),
                       ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  u.email,
-                  style: T.caption,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                const SizedBox(height: 6),
-                Row(
-                  children: [
-                    BatchPill(batch: u.batch),
-                    if (u.rollId != null) ...[
-                      const SizedBox(width: 6),
-                      Text(
-                        u.rollId!,
-                        style: T.caption.copyWith(color: AppColors.primary),
-                      ),
-                    ],
-                    const Spacer(),
-                    Text(
-                      'Joined ${formatJoinDate(u.createdAt)}',
-                      style: T.caption,
-                    ),
-                  ],
-                ),
               ],
             ),
           ),
-          const SizedBox(width: 8),
-          _deleting
-              ? const SizedBox(
-                  width: 36,
-                  height: 36,
-                  child: Center(
-                    child: SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    ),
-                  ),
-                )
-              : IconButton(
-                  onPressed: _confirmDelete,
-                  icon: const Icon(
-                    Icons.delete_outline_rounded,
-                    color: Colors.red,
-                    size: 22,
-                  ),
-                  tooltip: 'Delete user',
-                  style: IconButton.styleFrom(
-                    backgroundColor: Colors.red.withValues(alpha: 0.08),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                  ),
-                ),
-        ],
+        ),
       ),
     );
   }

@@ -28,6 +28,22 @@ class UserRepository {
             .toList(),
       );
 
+  Future<UserModel?> fetchUserById(String uid) async {
+    final data = await supabase
+        .from(Repository.profiles)
+        .select()
+        .eq('id', uid)
+        .maybeSingle();
+    if (data == null) return null;
+    return UserModel.fromMap(data);
+  }
+
+  Stream<UserModel?> streamUserById(String uid) => supabase
+      .from(Repository.profiles)
+      .stream(primaryKey: ['id'])
+      .eq('id', uid)
+      .map((d) => d.isEmpty ? null : UserModel.fromMap(d.first));
+
   Future<List<UserModel>> search(String q, {String? excludeId}) async {
     final all = await fetchAll(excludeId: excludeId);
     final ql = q.toLowerCase();

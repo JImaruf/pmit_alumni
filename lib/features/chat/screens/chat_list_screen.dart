@@ -6,6 +6,7 @@ import 'package:pmit_alumni/data/models/message_model.dart';
 import 'package:pmit_alumni/data/models/user_model.dart';
 import 'package:pmit_alumni/data/providers/providers.dart';
 import 'package:pmit_alumni/widgets/common_widgets.dart';
+import '../../search/alumni_profile_screen.dart';
 import 'chat_screen.dart';
 
 class ChatListScreen extends ConsumerWidget {
@@ -127,12 +128,21 @@ class ChatListScreen extends ConsumerWidget {
                           ),
                           child: Row(
                             children: [
-                              AvatarWidget(
-                                initials: other.initials,
-                                color: other.color,
-                                size: 48,
-                                imageUrl: other.avatarUrl,
-                                dot: false,
+                              GestureDetector(
+                                onTap: () => Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) =>
+                                        AlumniProfileScreen(alumni: other),
+                                  ),
+                                ),
+                                child: AvatarWidget(
+                                  initials: other.initials,
+                                  color: other.color,
+                                  size: 48,
+                                  imageUrl: other.avatarUrl,
+                                  dot: false,
+                                ),
                               ),
                               const SizedBox(width: 12),
                               Expanded(
