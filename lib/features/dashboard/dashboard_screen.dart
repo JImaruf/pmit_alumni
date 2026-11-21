@@ -118,7 +118,8 @@ class DashboardScreen extends ConsumerWidget {
                   ),
                   error: (_, __) => const SizedBox.shrink(),
                   data: (all) {
-                    final companies = all
+                    final approved = all.where((a) => a.isApproved).toList();
+                    final companies = approved
                         .map((a) => a.company)
                         .where((c) => c != null && c.isNotEmpty)
                         .toSet();
@@ -126,7 +127,7 @@ class DashboardScreen extends ConsumerWidget {
                       children: [
                         _StatCard(
                           icon: Icons.people_alt_rounded,
-                          value: '${all.length}',
+                          value: '${approved.length}',
                           label: 'Alumni',
                         ),
                         const SizedBox(width: 8),
@@ -193,7 +194,7 @@ class DashboardScreen extends ConsumerWidget {
                   error: (_, __) => const SizedBox.shrink(),
                   data: (all) {
                     final batchmates = all
-                        .where((a) => a.batch == me.batch)
+                        .where((a) => a.isApproved && a.batch == me.batch)
                         .take(4)
                         .toList();
                     if (batchmates.isEmpty) {

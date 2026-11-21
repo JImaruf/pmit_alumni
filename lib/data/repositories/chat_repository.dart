@@ -10,25 +10,43 @@ import 'package:pmit_alumni/data/models/message_model.dart';
 class ChatRepository {
   static String chatId(String a, String b) => ChatThread.buildId(a, b);
 
-  Future<String?> _findThreadId(String a, String b) async {
-    final data = await supabase
-        .from(Repository.chats)
-        .select('id, participant_ids');
-    if (data is List) {
-      for (final row in data.cast<Map<String, dynamic>>()) {
-        final participantIds = List<String>.from(
-          row['participant_ids'] as List? ?? [],
-        );
-        if (participantIds.contains(a) && participantIds.contains(b)) {
-          return row['id'] as String;
+  /// Find an existing thread ID between users a and b.
+  /// Checks for active conversations ordered by latest message.
+  Future<String?> findThreadId(String a, String b) async {
+    try {
+      final data = await supabase
+          .from(Repository.chats)
+          .select('id, participant_ids, last_message_at')
+          .contains('participant_ids', [a, b])
+          .order('last_message_at', ascending: false, nullsFirst: false);
+      if (data is List && data.isNotEmpty) {
+        return (data.first as Map<String, dynamic>)['id'] as String;
+      }
+    } catch (e) {
+      log('ChatRepository.findThreadId contains error: $e');
+    }
+
+    try {
+      final data = await supabase
+          .from(Repository.chats)
+          .select('id, participant_ids, last_message_at')
+          .order('last_message_at', ascending: false, nullsFirst: false);
+      if (data is List) {
+        for (final row in data.cast<Map<String, dynamic>>()) {
+          final pids = List<String>.from(row['participant_ids'] as List? ?? []);
+          if (pids.contains(a) && pids.contains(b)) {
+            return row['id'] as String;
+          }
         }
       }
+    } catch (e) {
+      log('ChatRepository.findThreadId fallback error: $e');
     }
     return null;
   }
 
   Future<String> getOrCreateThreadId(String a, String b) async {
-    final existing = await _findThreadId(a, b);
+    final existing = await findThreadId(a, b);
     if (existing != null) {
       log(
         'ChatRepository.getOrCreateThreadId found existing thread id=$existing for users $a, $b',

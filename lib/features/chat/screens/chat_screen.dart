@@ -32,12 +32,48 @@ class _State extends ConsumerState<ChatScreen> {
   final _ctrl = TextEditingController();
   final _scrollCtrl = ScrollController();
   String? _chatId;
+  bool _resolvingChat = false;
   bool _sending = false;
+  bool _initialScrolled = false;
 
   @override
   void initState() {
     super.initState();
     _chatId = widget.chatId;
+    if (_chatId == null) {
+      _resolveChat();
+    }
+  }
+
+  Future<void> _resolveChat() async {
+    // 1. Check local threads first
+    final threads = ref.read(threadsProvider(widget.me.id)).value;
+    if (threads != null) {
+      for (final t in threads) {
+        if (t.participantIds.contains(widget.other.id)) {
+          if (mounted) setState(() => _chatId = t.id);
+          return;
+        }
+      }
+    }
+
+    // 2. Query backend for existing thread
+    setState(() => _resolvingChat = true);
+    try {
+      final cid = await ref.read(chatRepoProvider).findThreadId(
+        widget.me.id,
+        widget.other.id,
+      );
+      if (mounted) {
+        setState(() {
+          _chatId = cid;
+          _resolvingChat = false;
+        });
+      }
+    } catch (e) {
+      log('ChatScreen._resolveChat error: $e');
+      if (mounted) setState(() => _resolvingChat = false);
+    }
   }
 
   @override
@@ -47,14 +83,18 @@ class _State extends ConsumerState<ChatScreen> {
     super.dispose();
   }
 
-  void _scrollToBottom() {
+  void _scrollToBottom({bool animate = true}) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (_scrollCtrl.hasClients) {
-        _scrollCtrl.animateTo(
-          _scrollCtrl.position.maxScrollExtent,
-          duration: const Duration(milliseconds: 280),
-          curve: Curves.easeOut,
-        );
+        if (animate) {
+          _scrollCtrl.animateTo(
+            _scrollCtrl.position.maxScrollExtent,
+            duration: const Duration(milliseconds: 280),
+            curve: Curves.easeOut,
+          );
+        } else {
+          _scrollCtrl.jumpTo(_scrollCtrl.position.maxScrollExtent);
+        }
       }
     });
   }
@@ -79,7 +119,7 @@ class _State extends ConsumerState<ChatScreen> {
         );
         setState(() => _chatId = cid);
       }
-      _scrollToBottom();
+      _scrollToBottom(animate: true);
     } finally {
       if (mounted) setState(() => _sending = false);
     }
@@ -107,7 +147,7 @@ class _State extends ConsumerState<ChatScreen> {
         );
         setState(() => _chatId = cid);
       }
-      _scrollToBottom();
+      _scrollToBottom(animate: true);
     } catch (e) {
       if (mounted) {
         AppToast.error('Failed to send image: $e');
@@ -119,6 +159,21 @@ class _State extends ConsumerState<ChatScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // Listen for incoming thread creation from the other user
+    ref.listen<AsyncValue<List<ChatThread>>>(
+      threadsProvider(widget.me.id),
+      (prev, next) {
+        if (_chatId == null && next.hasValue) {
+          for (final t in next.value!) {
+            if (t.participantIds.contains(widget.other.id)) {
+              setState(() => _chatId = t.id);
+              break;
+            }
+          }
+        }
+      },
+    );
+
     final msgsAsync = _chatId == null
         ? const AsyncValue.data(<MessageModel>[])
         : ref.watch(messagesProvider(_chatId!));
@@ -177,12 +232,21 @@ class _State extends ConsumerState<ChatScreen> {
         children: [
           // Messages
           Expanded(
-            child: msgsAsync.when(
-              loading: () => const Center(child: CircularProgressIndicator()),
-              error: (e, _) => Center(child: Text('Error: $e', style: T.small)),
-              data: (msgs) {
-                if (msgs.isNotEmpty) _scrollToBottom();
-                if (msgs.isEmpty) {
+            child: _resolvingChat
+                ? const Center(child: CircularProgressIndicator())
+                : msgsAsync.when(
+                    loading: () => const Center(child: CircularProgressIndicator()),
+                    error: (e, _) => Center(child: Text('Error: $e', style: T.small)),
+                    data: (msgs) {
+                      if (msgs.isNotEmpty) {
+                        if (!_initialScrolled) {
+                          _initialScrolled = true;
+                          _scrollToBottom(animate: false);
+                        } else {
+                          _scrollToBottom(animate: true);
+                        }
+                      }
+                      if (msgs.isEmpty) {
                   return Center(
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,

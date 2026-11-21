@@ -54,6 +54,84 @@ final threadsProvider = StreamProvider.family<List<ChatThread>, String>(
   (ref, uid) => ref.read(chatRepoProvider).streamThreads(uid),
 );
 
+// ── Inbox Conversations Provider ──────────────────────────────────
+
+class InboxItem {
+  final ChatThread thread;
+  final UserModel otherUser;
+
+  const InboxItem({
+    required this.thread,
+    required this.otherUser,
+  });
+}
+
+final inboxConversationsProvider =
+    FutureProvider.family<List<InboxItem>, String>((ref, myUid) async {
+  // Watch real-time threads stream
+  final threadsAsync = ref.watch(threadsProvider(myUid));
+  final List<ChatThread> threads;
+  if (threadsAsync.isLoading && !threadsAsync.hasValue) {
+    threads = await ref.watch(threadsProvider(myUid).future);
+  } else {
+    threads = threadsAsync.value ?? [];
+  }
+
+  // 1. Only include threads where messages have actually been exchanged
+  final activeThreads = threads.where((t) {
+    return t.lastMessage != null || t.lastMessageAt != null;
+  }).toList();
+
+  if (activeThreads.isEmpty) return [];
+
+  // 2. Deduplicate by other participant ID, picking the most recent thread
+  final Map<String, ChatThread> threadMap = {};
+  for (final t in activeThreads) {
+    final otherId = t.participantIds.firstWhere(
+      (id) => id != myUid,
+      orElse: () => '',
+    );
+    if (otherId.isEmpty) continue;
+    final existing = threadMap[otherId];
+    if (existing == null) {
+      threadMap[otherId] = t;
+    } else if (t.lastMessageAt != null) {
+      if (existing.lastMessageAt == null ||
+          t.lastMessageAt!.isAfter(existing.lastMessageAt!)) {
+        threadMap[otherId] = t;
+      }
+    }
+  }
+
+  // 3. Sort by lastMessageAt descending (latest activity first)
+  final sortedThreads = threadMap.values.toList()
+    ..sort((a, b) {
+      if (a.lastMessageAt == null && b.lastMessageAt == null) return 0;
+      if (a.lastMessageAt == null) return 1;
+      if (b.lastMessageAt == null) return -1;
+      return b.lastMessageAt!.compareTo(a.lastMessageAt!);
+    });
+
+  final otherIds = sortedThreads
+      .map((t) => t.participantIds.firstWhere((id) => id != myUid, orElse: () => ''))
+      .where((id) => id.isNotEmpty)
+      .toList();
+
+  // 4. Batch-fetch user profiles for only these conversation participants (cached)
+  final userMap = await ref.read(userRepoProvider).getUsersMap(otherIds);
+
+  // 5. Construct InboxItem list in order (only approved alumni)
+  final List<InboxItem> items = [];
+  for (final t in sortedThreads) {
+    final otherId = t.participantIds.firstWhere((id) => id != myUid, orElse: () => '');
+    final user = userMap[otherId];
+    if (user != null && user.isApproved) {
+      items.add(InboxItem(thread: t, otherUser: user));
+    }
+  }
+  return items;
+});
+
 // ── Search query ──────────────────────────────────────────────────
 
 final searchQueryProvider = StateProvider<String>((_) => '');
@@ -61,10 +139,11 @@ final searchQueryProvider = StateProvider<String>((_) => '');
 final searchResultsProvider = FutureProvider.autoDispose
     .family<List<UserModel>, String>((ref, q) async {
       final me = ref.read(meProvider);
-      if (q.trim().isEmpty) {
+      final query = q.trim();
+      if (query.isEmpty) {
         return ref.read(userRepoProvider).fetchAll(excludeId: me?.id);
       }
-      return ref.read(userRepoProvider).search(q, excludeId: me?.id);
+      return ref.read(userRepoProvider).searchUsersServerSide(query, excludeId: me?.id);
     });
 
 // ── Admin: Pending users stream ───────────────────────────────────

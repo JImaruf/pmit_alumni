@@ -63,7 +63,7 @@ class _State extends ConsumerState<SearchScreen> {
             loading: () => const Center(child: CircularProgressIndicator()),
             error: (e, _) => Center(child: Text('Error: $e', style: T.small)),
             data: (list) {
-              final results = list.where((u) => u.id != me.id).toList();
+              final results = list.where((u) => u.isApproved && u.id != me.id).toList();
               return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),

@@ -56,10 +56,10 @@ class _State extends ConsumerState<CompaniesScreen> {
               loading: () => const Center(child: CircularProgressIndicator()),
               error: (e, _) => Center(child: Text('Error: $e', style: T.small)),
               data: (alumni) {
-                // Group by company
+                // Group by company (approved alumni only)
                 final Map<String, List<UserModel>> grouped = {};
                 for (final a in alumni) {
-                  if (a.company == null || a.company!.trim().isEmpty) continue;
+                  if (!a.isApproved || a.company == null || a.company!.trim().isEmpty) continue;
                   grouped.putIfAbsent(a.company!, () => []).add(a);
                 }
 

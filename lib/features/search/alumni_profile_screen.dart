@@ -111,6 +111,48 @@ class AlumniProfileScreen extends ConsumerWidget {
 
     final parsed = user.rollId != null ? RollIdUtils.parse(user.rollId!) : null;
     final isSelf = me != null && user.id == me.id;
+    final isAdmin = me != null && me.isAdmin;
+
+    // Non-approved users must not be shown on the alumni side (only admins or self)
+    if (!user.isApproved && !isSelf && !isAdmin) {
+      return Scaffold(
+        appBar: AppBar(
+          backgroundColor: AppColors.surface,
+          leading: IconButton(
+            icon: const Icon(
+              Icons.arrow_back_ios_rounded,
+              color: AppColors.primary,
+              size: 20,
+            ),
+            onPressed: () => Navigator.pop(context),
+          ),
+          title: Text('User Profile', style: T.h3),
+        ),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(
+                  Icons.person_off_rounded,
+                  color: AppColors.textMuted,
+                  size: 48,
+                ),
+                const SizedBox(height: 12),
+                Text('Profile Unavailable', style: T.t1),
+                const SizedBox(height: 4),
+                Text(
+                  'This user account is not approved yet.',
+                  style: T.caption,
+                  textAlign: TextAlign.center,
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
 
     return Scaffold(
       backgroundColor: AppColors.surface,

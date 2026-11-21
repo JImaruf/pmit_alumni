@@ -6,17 +6,20 @@ import 'package:pmit_alumni/core/utils/utils.dart';
 import 'package:pmit_alumni/data/models/user_model.dart';
 
 class UserRepository {
+  /// Fetches approved alumni profiles only (used on the alumni side of the app).
   Future<List<UserModel>> fetchAll({String? excludeId}) async {
     final data = await supabase
         .from(Repository.profiles)
         .select()
+        .eq('status', 'approved')
         .order('created_at', ascending: false);
     return (data as List)
         .map((e) => UserModel.fromMap(e as Map<String, dynamic>))
-        .where((u) => u.id != excludeId)
+        .where((u) => u.isApproved && u.id != excludeId)
         .toList();
   }
 
+  /// Streams approved alumni profiles only.
   Stream<List<UserModel>> streamAll({String? excludeId}) => supabase
       .from(Repository.profiles)
       .stream(primaryKey: ['id'])
@@ -24,7 +27,7 @@ class UserRepository {
       .map(
         (d) => d
             .map((e) => UserModel.fromMap(e))
-            .where((u) => u.id != excludeId)
+            .where((u) => u.isApproved && u.id != excludeId)
             .toList(),
       );
 
@@ -44,17 +47,112 @@ class UserRepository {
       .eq('id', uid)
       .map((d) => d.isEmpty ? null : UserModel.fromMap(d.first));
 
+  // ── In-Memory User Cache for Scalable Profile Lookups ──────────────
+  final Map<String, UserModel> _cachedUsers = {};
+
+  /// Prime or update user cache
+  void cacheUser(UserModel user) {
+    _cachedUsers[user.id] = user;
+  }
+
+  /// Batch-fetch users by a list of IDs (e.g. for inbox conversation participants).
+  Future<List<UserModel>> fetchUsersByIds(List<String> ids) async {
+    if (ids.isEmpty) return [];
+    try {
+      final data = await supabase
+          .from(Repository.profiles)
+          .select()
+          .inFilter('id', ids);
+      return (data as List)
+          .map((e) => UserModel.fromMap(e as Map<String, dynamic>))
+          .toList();
+    } catch (e) {
+      return [];
+    }
+  }
+
+  /// Get multiple users by IDs using in-memory cache, querying only uncached IDs.
+  Future<Map<String, UserModel>> getUsersMap(List<String> uids) async {
+    final uniqueIds = uids.toSet().toList();
+    final missing = uniqueIds.where((id) => !_cachedUsers.containsKey(id)).toList();
+    if (missing.isNotEmpty) {
+      final fetched = await fetchUsersByIds(missing);
+      for (final u in fetched) {
+        _cachedUsers[u.id] = u;
+      }
+    }
+    return {
+      for (final id in uniqueIds)
+        if (_cachedUsers.containsKey(id)) id: _cachedUsers[id]!,
+    };
+  }
+
+  /// Server-side search for approved users by name, batch, company, role, or rollId.
+  Future<List<UserModel>> searchUsersServerSide(
+    String query, {
+    String? excludeId,
+    int limit = 30,
+  }) async {
+    final q = query.trim();
+    if (q.isEmpty) return [];
+
+    try {
+      var builder = supabase
+          .from(Repository.profiles)
+          .select()
+          .eq('status', 'approved');
+
+      if (excludeId != null && excludeId.isNotEmpty) {
+        builder = builder.neq('id', excludeId);
+      }
+
+      final data = await builder
+          .or('name.ilike.%$q%,batch.ilike.%$q%,company.ilike.%$q%,role.ilike.%$q%')
+          .order('name', ascending: true)
+          .limit(limit);
+
+      final list = (data as List)
+          .map((e) => UserModel.fromMap(e as Map<String, dynamic>))
+          .toList();
+      for (final u in list) {
+        _cachedUsers[u.id] = u;
+      }
+      return list;
+    } catch (e) {
+      // Fallback in case PostgREST or filter fails
+      final all = await fetchAll(excludeId: excludeId);
+      final ql = q.toLowerCase();
+      final list = all
+          .where(
+            (u) =>
+                u.isApproved &&
+                (u.name.toLowerCase().contains(ql) ||
+                    (u.company?.toLowerCase().contains(ql) ?? false) ||
+                    (u.role?.toLowerCase().contains(ql) ?? false) ||
+                    (u.rollId?.toLowerCase().contains(ql) ?? false) ||
+                    u.batch.toLowerCase().contains(ql)),
+          )
+          .take(limit)
+          .toList();
+      for (final u in list) {
+        _cachedUsers[u.id] = u;
+      }
+      return list;
+    }
+  }
+
   Future<List<UserModel>> search(String q, {String? excludeId}) async {
     final all = await fetchAll(excludeId: excludeId);
     final ql = q.toLowerCase();
     return all
         .where(
           (u) =>
-              u.name.toLowerCase().contains(ql) ||
-              (u.company?.toLowerCase().contains(ql) ?? false) ||
-              (u.role?.toLowerCase().contains(ql) ?? false) ||
-              (u.rollId?.toLowerCase().contains(ql) ?? false) ||
-              u.batch.toLowerCase().contains(ql),
+              u.isApproved &&
+              (u.name.toLowerCase().contains(ql) ||
+                  (u.company?.toLowerCase().contains(ql) ?? false) ||
+                  (u.role?.toLowerCase().contains(ql) ?? false) ||
+                  (u.rollId?.toLowerCase().contains(ql) ?? false) ||
+                  u.batch.toLowerCase().contains(ql)),
         )
         .toList();
   }
