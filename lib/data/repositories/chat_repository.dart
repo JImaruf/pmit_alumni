@@ -65,10 +65,19 @@ class ChatRepository {
       .stream(primaryKey: ['id'])
       .order('last_message_at', ascending: false)
       .map(
-        (d) => d
-            .map((e) => ChatThread.fromMap(e))
-            .where((t) => t.participantIds.contains(uid))
-            .toList(),
+        (d) {
+          final list = d
+              .map((e) => ChatThread.fromMap(e))
+              .where((t) => t.participantIds.contains(uid))
+              .toList();
+          list.sort((a, b) {
+            if (a.lastMessageAt == null && b.lastMessageAt == null) return 0;
+            if (a.lastMessageAt == null) return 1;
+            if (b.lastMessageAt == null) return -1;
+            return b.lastMessageAt!.compareTo(a.lastMessageAt!);
+          });
+          return list;
+        },
       );
 
   Future<String> sendText({
@@ -124,7 +133,7 @@ class ChatRepository {
         .update({
           'last_message': last,
           'last_sender_id': senderId,
-          'last_message_at': DateTime.now().toIso8601String(),
+          'last_message_at': DateTime.now().toUtc().toIso8601String(),
         })
         .eq('id', cid);
   }

@@ -292,12 +292,14 @@ class _CreatePostSheetState extends State<_CreatePostSheet> {
       padding: EdgeInsets.only(
         bottom: MediaQuery.of(context).viewInsets.bottom,
       ),
-      child: Container(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
+      child: SafeArea(
+        top: false,
+        child: Container(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
             Row(
               children: [
                 AvatarWidget(
@@ -422,7 +424,8 @@ class _CreatePostSheetState extends State<_CreatePostSheet> {
           ],
         ),
       ),
-    );
+    ),
+  );
   }
 }
 
@@ -667,12 +670,14 @@ class _LikersSheet extends StatelessWidget {
   const _LikersSheet({required this.likers, required this.ref});
 
   @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.all(16),
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
+  Widget build(BuildContext context) => SafeArea(
+    top: false,
+    child: Container(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
         Row(
           children: [
             Text('Liked by', style: T.h3),
@@ -725,7 +730,8 @@ class _LikersSheet extends StatelessWidget {
         }),
       ],
     ),
-  );
+  ),
+);
 }
 
 // ── Comments Sheet ────────────────────────────────────────────────
@@ -774,13 +780,22 @@ class _CommentsSheetState extends State<_CommentsSheet> {
   @override
   Widget build(BuildContext context) {
     final commentsAsync = widget.ref.watch(commentsProvider(widget.post.id));
+    final mediaQuery = MediaQuery.of(context);
+    final viewInsetsBottom = mediaQuery.viewInsets.bottom;
+    final topPadding = mediaQuery.padding.top;
+    final screenHeight = mediaQuery.size.height;
+    final availableHeight = screenHeight - viewInsetsBottom - topPadding;
+    final sheetHeight = (screenHeight * 0.75).clamp(
+      200.0,
+      availableHeight > 200.0 ? availableHeight : 200.0,
+    );
 
     return Padding(
       padding: EdgeInsets.only(
-        bottom: MediaQuery.of(context).viewInsets.bottom,
+        bottom: viewInsetsBottom,
       ),
       child: Container(
-        height: MediaQuery.of(context).size.height * 0.75,
+        height: sheetHeight,
         padding: const EdgeInsets.symmetric(horizontal: 16),
         child: Column(
           children: [
@@ -936,80 +951,83 @@ class _CommentsSheetState extends State<_CommentsSheet> {
                       ),
               ),
             ),
-            const Divider(),
+            const Divider(height: 1),
             // Comment input
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              child: Row(
-                children: [
-                  AvatarWidget(
-                    initials: widget.me.initials,
-                    color: widget.me.color,
-                    size: 36,
-                    imageUrl: widget.me.avatarUrl,
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: TextField(
-                      controller: _ctrl,
-                      style: T.b2.copyWith(color: AppColors.textDark),
-                      onSubmitted: (_) => _send(),
-                      textCapitalization: TextCapitalization.sentences,
-                      decoration: InputDecoration(
-                        hintText: 'Write a comment…',
-                        hintStyle: T.b2.copyWith(color: AppColors.textHint),
-                        filled: true,
-                        fillColor: AppColors.inputFill,
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 10,
-                        ),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(24),
-                          borderSide: const BorderSide(color: AppColors.border),
-                        ),
-                        enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(24),
-                          borderSide: const BorderSide(color: AppColors.border),
-                        ),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(24),
-                          borderSide: const BorderSide(
-                            color: AppColors.primary,
-                            width: 1.5,
+            SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Row(
+                  children: [
+                    AvatarWidget(
+                      initials: widget.me.initials,
+                      color: widget.me.color,
+                      size: 36,
+                      imageUrl: widget.me.avatarUrl,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: TextField(
+                        controller: _ctrl,
+                        style: T.b2.copyWith(color: AppColors.textDark),
+                        onSubmitted: (_) => _send(),
+                        textCapitalization: TextCapitalization.sentences,
+                        decoration: InputDecoration(
+                          hintText: 'Write a comment…',
+                          hintStyle: T.b2.copyWith(color: AppColors.textHint),
+                          filled: true,
+                          fillColor: AppColors.inputFill,
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 10,
+                          ),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(24),
+                            borderSide: const BorderSide(color: AppColors.border),
+                          ),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(24),
+                            borderSide: const BorderSide(color: AppColors.border),
+                          ),
+                          focusedBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(24),
+                            borderSide: const BorderSide(
+                              color: AppColors.primary,
+                              width: 1.5,
+                            ),
                           ),
                         ),
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  GestureDetector(
-                    onTap: _send,
-                    child: Container(
-                      width: 40,
-                      height: 40,
-                      decoration: const BoxDecoration(
-                        gradient: LinearGradient(
-                          colors: [AppColors.primary, AppColors.primaryLight],
+                    const SizedBox(width: 8),
+                    GestureDetector(
+                      onTap: _send,
+                      child: Container(
+                        width: 40,
+                        height: 40,
+                        decoration: const BoxDecoration(
+                          gradient: LinearGradient(
+                            colors: [AppColors.primary, AppColors.primaryLight],
+                          ),
+                          shape: BoxShape.circle,
                         ),
-                        shape: BoxShape.circle,
-                      ),
-                      child: _sending
-                          ? const Padding(
-                              padding: EdgeInsets.all(10),
-                              child: CircularProgressIndicator(
+                        child: _sending
+                            ? const Padding(
+                                padding: EdgeInsets.all(10),
+                                child: CircularProgressIndicator(
+                                  color: Colors.white,
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : const Icon(
+                                Icons.send_rounded,
                                 color: Colors.white,
-                                strokeWidth: 2,
+                                size: 18,
                               ),
-                            )
-                          : const Icon(
-                              Icons.send_rounded,
-                              color: Colors.white,
-                              size: 18,
-                            ),
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ],

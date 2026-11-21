@@ -18,10 +18,21 @@ class MessageModel {
   bool get isImage => type == MsgType.image;
 
   String get timeLabel {
-    final d = DateTime.now().difference(sentAt);
-    if (d.inDays == 0) return '${sentAt.hour.toString().padLeft(2,'0')}:${sentAt.minute.toString().padLeft(2,'0')}';
-    if (d.inDays == 1) return 'Yesterday';
-    return '${sentAt.day}/${sentAt.month}';
+    final local = sentAt.toLocal();
+    final now = DateTime.now();
+    final isToday = local.year == now.year &&
+        local.month == now.month &&
+        local.day == now.day;
+    final yesterday = now.subtract(const Duration(days: 1));
+    final isYesterday = local.year == yesterday.year &&
+        local.month == yesterday.month &&
+        local.day == yesterday.day;
+
+    if (isToday) {
+      return '${local.hour.toString().padLeft(2, '0')}:${local.minute.toString().padLeft(2, '0')}';
+    }
+    if (isYesterday) return 'Yesterday';
+    return '${local.day}/${local.month}';
   }
 
   factory MessageModel.fromMap(Map<String, dynamic> m) => MessageModel(
@@ -58,6 +69,6 @@ class ChatThread {
     lastMessage:      m['last_message']    as String?,
     lastSenderId:     m['last_sender_id']  as String?,
     lastMessageAt:    m['last_message_at'] != null
-                          ? DateTime.parse(m['last_message_at'] as String) : null,
+                          ? DateTime.parse(m['last_message_at'].toString()) : null,
   );
 }
