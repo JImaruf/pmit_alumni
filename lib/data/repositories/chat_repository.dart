@@ -6,6 +6,7 @@ import 'package:uuid/uuid.dart';
 import 'package:pmit_alumni/core/constants/app_constants.dart';
 import 'package:pmit_alumni/core/utils/utils.dart';
 import 'package:pmit_alumni/data/models/message_model.dart';
+import 'package:pmit_alumni/data/models/user_model.dart';
 
 class ChatRepository {
   static String chatId(String a, String b) => ChatThread.buildId(a, b);
@@ -166,5 +167,173 @@ class ChatRepository {
     return supabase.storage
         .from(Repository.chatImagesBucket)
         .getPublicUrl(path);
+  }
+
+  // ── Batch Group Messaging ─────────────────────────────────────────
+
+  /// Ensures the authenticated approved user's batch group exists and returns it.
+  Future<BatchGroup?> ensureMyBatchGroup(String batch) async {
+    try {
+      final res = await supabase.rpc('ensure_my_batch_group');
+      if (res is List && res.isNotEmpty) {
+        return BatchGroup.fromMap(res.first as Map<String, dynamic>);
+      }
+      if (res is Map<String, dynamic>) {
+        return BatchGroup.fromMap(res);
+      }
+    } catch (e) {
+      log('ChatRepository.ensureMyBatchGroup rpc error: $e');
+    }
+
+    final row = await supabase
+        .from(Repository.batchGroups)
+        .select()
+        .eq('batch', batch)
+        .maybeSingle();
+    if (row == null) return null;
+    return BatchGroup.fromMap(row);
+  }
+
+  /// Streams the batch group metadata (preview, last message, timestamp) in real time.
+  Stream<BatchGroup?> streamBatchGroup(String batch) => supabase
+      .from(Repository.batchGroups)
+      .stream(primaryKey: ['id'])
+      .eq('batch', batch)
+      .map((rows) => rows.isEmpty ? null : BatchGroup.fromMap(rows.first));
+
+  /// Streams the latest messages for a batch group in real time (newest first).
+  Stream<List<BatchGroupMessage>> streamLatestBatchMessages(
+    String groupId, {
+    int limit = 40,
+  }) =>
+      supabase
+          .from(Repository.batchGroupMessages)
+          .stream(primaryKey: ['id'])
+          .eq('group_id', groupId)
+          .order('sent_at', ascending: false)
+          .limit(limit)
+          .map(
+            (rows) => rows.map((e) => BatchGroupMessage.fromMap(e)).toList(),
+          );
+
+  /// Fetches older messages prior to [beforeSentAt] for paginated scrolling.
+  Future<List<BatchGroupMessage>> fetchOlderBatchMessages(
+    String groupId, {
+    required DateTime beforeSentAt,
+    int limit = 30,
+  }) async {
+    final rows = await supabase
+        .from(Repository.batchGroupMessages)
+        .select()
+        .eq('group_id', groupId)
+        .lt('sent_at', beforeSentAt.toUtc().toIso8601String())
+        .order('sent_at', ascending: false)
+        .limit(limit);
+    return (rows as List)
+        .map((e) => BatchGroupMessage.fromMap(e as Map<String, dynamic>))
+        .toList();
+  }
+
+  /// Sends a text message to a batch group.
+  Future<void> sendBatchText({
+    required String groupId,
+    required UserModel sender,
+    required String text,
+  }) async {
+    final trimmed = text.trim();
+    if (trimmed.isEmpty) return;
+    await supabase.from(Repository.batchGroupMessages).insert({
+      'group_id': groupId,
+      'sender_id': sender.id,
+      'sender_name': sender.name,
+      'sender_avatar_url': sender.avatarUrl,
+      'sender_color_index': sender.colorIndex,
+      'text': trimmed,
+      'type': 'text',
+    });
+  }
+
+  /// Uploads an image and sends an image message to a batch group.
+  Future<void> sendBatchImage({
+    required String groupId,
+    required UserModel sender,
+    required File file,
+  }) async {
+    final url = await _uploadChatImage('group_$groupId', file);
+    await supabase.from(Repository.batchGroupMessages).insert({
+      'group_id': groupId,
+      'sender_id': sender.id,
+      'sender_name': sender.name,
+      'sender_avatar_url': sender.avatarUrl,
+      'sender_color_index': sender.colorIndex,
+      'image_url': url,
+      'type': 'image',
+    });
+  }
+
+  /// Streams the current user's last read timestamp for a batch group.
+  Stream<DateTime?> streamBatchGroupLastRead(String groupId, String userId) =>
+      supabase
+          .from(Repository.batchGroupReads)
+          .stream(primaryKey: ['id'])
+          .eq('user_id', userId)
+          .map((rows) {
+            for (final r in rows) {
+              if (r['group_id'] == groupId && r['last_read_at'] != null) {
+                return DateTime.parse(r['last_read_at'].toString());
+              }
+            }
+            return null;
+          });
+
+  /// Marks all current messages in the batch group as read for [userId].
+  Future<void> markBatchGroupRead(String groupId, String userId) async {
+    try {
+      await supabase.from(Repository.batchGroupReads).upsert({
+        'group_id': groupId,
+        'user_id': userId,
+        'last_read_at': DateTime.now().toUtc().toIso8601String(),
+      }, onConflict: 'group_id,user_id');
+    } catch (e) {
+      log('ChatRepository.markBatchGroupRead error: $e');
+    }
+  }
+
+  /// Counts unread messages sent by other batch members since [lastReadAt] (capped at 100).
+  Future<int> fetchBatchGroupUnreadCount({
+    required String groupId,
+    required String myUid,
+    DateTime? lastReadAt,
+  }) async {
+    try {
+      var query = supabase
+          .from(Repository.batchGroupMessages)
+          .select('id')
+          .eq('group_id', groupId)
+          .neq('sender_id', myUid);
+
+      if (lastReadAt != null) {
+        query = query.gt('sent_at', lastReadAt.toUtc().toIso8601String());
+      }
+
+      final rows = await query.limit(100);
+      return (rows as List).length;
+    } catch (e) {
+      log('ChatRepository.fetchBatchGroupUnreadCount error: $e');
+      return 0;
+    }
+  }
+
+  /// Fetches approved alumni belonging to [batch].
+  Future<List<UserModel>> fetchBatchMembers(String batch) async {
+    final rows = await supabase
+        .from(Repository.profiles)
+        .select()
+        .eq('status', 'approved')
+        .eq('batch', batch)
+        .order('name', ascending: true);
+    return (rows as List)
+        .map((e) => UserModel.fromMap(e as Map<String, dynamic>))
+        .toList();
   }
 }

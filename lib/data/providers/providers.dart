@@ -132,6 +132,69 @@ final inboxConversationsProvider =
   return items;
 });
 
+// ── Batch Group Messaging Providers ───────────────────────────────
+
+final batchGroupStreamProvider = StreamProvider.family<BatchGroup?, String>(
+  (ref, batch) => ref.read(chatRepoProvider).streamBatchGroup(batch),
+);
+
+final ensuredBatchGroupProvider = FutureProvider.family<
+    BatchGroup?,
+    ({String uid, String batch})>((ref, key) {
+  return ref.read(chatRepoProvider).ensureMyBatchGroup(key.batch);
+});
+
+final batchGroupMessagesStreamProvider =
+    StreamProvider.family<List<BatchGroupMessage>, String>(
+  (ref, groupId) =>
+      ref.read(chatRepoProvider).streamLatestBatchMessages(groupId),
+);
+
+final batchGroupLastReadProvider = StreamProvider.family<
+    DateTime?,
+    ({String groupId, String userId})>((ref, arg) {
+  return ref
+      .read(chatRepoProvider)
+      .streamBatchGroupLastRead(arg.groupId, arg.userId);
+});
+
+final batchGroupUnreadCountProvider = FutureProvider.family<
+    int,
+    ({
+      String groupId,
+      String userId,
+      DateTime? lastMessageAt,
+      String? lastSenderId,
+    })>((ref, arg) async {
+  if (arg.lastMessageAt == null) return 0;
+
+  final lastReadAsync = ref.watch(
+    batchGroupLastReadProvider((groupId: arg.groupId, userId: arg.userId)),
+  );
+  final DateTime? lastReadAt = lastReadAsync.hasValue
+      ? lastReadAsync.value
+      : await ref.watch(
+          batchGroupLastReadProvider((
+            groupId: arg.groupId,
+            userId: arg.userId,
+          )).future,
+        );
+
+  if (lastReadAt != null && !arg.lastMessageAt!.isAfter(lastReadAt)) {
+    return 0;
+  }
+
+  return ref.read(chatRepoProvider).fetchBatchGroupUnreadCount(
+        groupId: arg.groupId,
+        myUid: arg.userId,
+        lastReadAt: lastReadAt,
+      );
+});
+
+final batchMembersProvider = FutureProvider.family<List<UserModel>, String>(
+  (ref, batch) => ref.read(chatRepoProvider).fetchBatchMembers(batch),
+);
+
 // ── Search query ──────────────────────────────────────────────────
 
 final searchQueryProvider = StateProvider<String>((_) => '');

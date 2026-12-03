@@ -7,6 +7,9 @@ class Repository {
   static const String comments = 'post_comments';
   static const String chats = 'chats';
   static const String messages = 'messages';
+  static const String batchGroups = 'batch_groups';
+  static const String batchGroupMessages = 'batch_group_messages';
+  static const String batchGroupReads = 'batch_group_reads';
 
   // Storage buckets
   static const String avatarsBucket = 'avatars';

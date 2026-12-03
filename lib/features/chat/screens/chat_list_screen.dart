@@ -1,12 +1,15 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:pmit_alumni/core/helper/pmit_batch_helper.dart';
 import 'package:pmit_alumni/core/theme/app_colors.dart';
 import 'package:pmit_alumni/core/theme/app_text_styles.dart';
+import 'package:pmit_alumni/data/models/message_model.dart';
 import 'package:pmit_alumni/data/models/user_model.dart';
 import 'package:pmit_alumni/data/providers/providers.dart';
 import 'package:pmit_alumni/widgets/common_widgets.dart';
 import '../../search/alumni_profile_screen.dart';
+import 'batch_group_chat_screen.dart';
 import 'chat_screen.dart';
 
 class ChatListScreen extends ConsumerStatefulWidget {
@@ -354,8 +357,16 @@ class _ChatListScreenState extends ConsumerState<ChatListScreen> {
     );
   }
 
-  // ── Conversation Inbox View (Existing Conversations Only) ───────
+  // ── Conversation Inbox View (Batch Group + Private Conversations) ─
   Widget _buildInbox(UserModel me, AsyncValue<List<InboxItem>> inboxAsync) {
+    final batchStreamAsync = me.isApproved
+        ? ref.watch(batchGroupStreamProvider(me.batch))
+        : const AsyncValue<BatchGroup?>.data(null);
+    final batchEnsuredAsync = me.isApproved
+        ? ref.watch(ensuredBatchGroupProvider((uid: me.id, batch: me.batch)))
+        : const AsyncValue<BatchGroup?>.data(null);
+    final batchGroup = batchStreamAsync.valueOrNull ?? batchEnsuredAsync.valueOrNull;
+
     return inboxAsync.when(
       loading: () => const Center(child: CircularProgressIndicator()),
       error: (e, _) => Center(
@@ -382,7 +393,13 @@ class _ChatListScreenState extends ConsumerState<ChatListScreen> {
         ),
       ),
       data: (conversations) {
-        if (conversations.isEmpty) {
+        final showGroupSection = me.isApproved;
+        final isBatchLoading =
+            showGroupSection &&
+            batchGroup == null &&
+            (batchStreamAsync.isLoading || batchEnsuredAsync.isLoading);
+
+        if (!showGroupSection && conversations.isEmpty) {
           return Center(
             child: Padding(
               padding: const EdgeInsets.all(32),
@@ -416,109 +433,221 @@ class _ChatListScreenState extends ConsumerState<ChatListScreen> {
         }
 
         return RefreshIndicator(
-          onRefresh: () =>
+          onRefresh: () async {
+            await Future.wait([
               ref.refresh(inboxConversationsProvider(me.id).future),
-          child: ListView.separated(
-            padding: const EdgeInsets.all(16),
-            itemCount: conversations.length,
-            separatorBuilder: (_, __) => const SizedBox(height: 8),
-            itemBuilder: (_, i) {
-              final item = conversations[i];
-              final other = item.otherUser;
-              final thread = item.thread;
-
-              return Container(
-                decoration: BoxDecoration(
-                  color: AppColors.surface,
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: AppColors.border),
-                  boxShadow: [
-                    BoxShadow(
-                      color: AppColors.primary.withValues(alpha: 0.04),
-                      blurRadius: 4,
-                      offset: const Offset(0, 1),
-                    ),
-                  ],
+              if (me.isApproved)
+                ref.refresh(
+                  ensuredBatchGroupProvider((uid: me.id, batch: me.batch)).future,
                 ),
-                child: Material(
-                  color: Colors.transparent,
-                  borderRadius: BorderRadius.circular(14),
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(14),
-                    onTap: () => Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) =>
-                            ChatScreen(other: other, me: me, chatId: thread.id),
-                      ),
+            ]);
+          },
+          child: ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              if (showGroupSection) ...[
+                Text(
+                  'BATCH GROUP',
+                  style: T.label,
+                ),
+                const SizedBox(height: 8),
+                if (isBatchLoading)
+                  Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: AppColors.surface,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: AppColors.border),
                     ),
-                    child: Padding(
-                      padding: const EdgeInsets.all(12),
-                      child: Row(
-                        children: [
-                          GestureDetector(
-                            onTap: () => Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) =>
-                                    AlumniProfileScreen(alumni: other),
+                    child: const Row(
+                      children: [
+                        SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        ),
+                        SizedBox(width: 12),
+                        Text('Loading batch group…', style: T.small),
+                      ],
+                    ),
+                  )
+                else if (batchGroup != null)
+                  _BatchGroupTile(
+                    group: batchGroup,
+                    me: me,
+                    timeLabel: batchGroup.lastMessageAt != null
+                        ? _timeLabel(batchGroup.lastMessageAt!)
+                        : null,
+                  )
+                else
+                  Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: AppColors.surface,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: AppColors.border),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(
+                          Icons.groups_outlined,
+                          color: AppColors.textMuted,
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            '${PmitBatchHelper.formatGroupName(me.batch)} is currently unavailable. Pull down to retry.',
+                            style: T.caption,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                const SizedBox(height: 18),
+                Text(
+                  'DIRECT MESSAGES',
+                  style: T.label,
+                ),
+                const SizedBox(height: 8),
+              ],
+
+              if (conversations.isEmpty)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 20,
+                    vertical: 28,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppColors.surface,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: AppColors.border),
+                  ),
+                  child: Column(
+                    children: [
+                      const Icon(
+                        Icons.chat_bubble_outline_rounded,
+                        color: AppColors.textMuted,
+                        size: 32,
+                      ),
+                      const SizedBox(height: 10),
+                      Text('No direct messages yet', style: T.t2),
+                      const SizedBox(height: 4),
+                      Text(
+                        'Search for alumni above to start a private conversation.',
+                        style: T.caption,
+                        textAlign: TextAlign.center,
+                      ),
+                    ],
+                  ),
+                )
+              else
+                ...List.generate(conversations.length, (i) {
+                  final item = conversations[i];
+                  final other = item.otherUser;
+                  final thread = item.thread;
+
+                  return Padding(
+                    padding: EdgeInsets.only(
+                      bottom: i == conversations.length - 1 ? 0 : 8,
+                    ),
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: AppColors.surface,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: AppColors.border),
+                        boxShadow: [
+                          BoxShadow(
+                            color: AppColors.primary.withValues(alpha: 0.04),
+                            blurRadius: 4,
+                            offset: const Offset(0, 1),
+                          ),
+                        ],
+                      ),
+                      child: Material(
+                        color: Colors.transparent,
+                        borderRadius: BorderRadius.circular(14),
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(14),
+                          onTap: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => ChatScreen(
+                                other: other,
+                                me: me,
+                                chatId: thread.id,
                               ),
                             ),
-                            child: AvatarWidget(
-                              initials: other.initials,
-                              color: other.color,
-                              size: 48,
-                              imageUrl: other.avatarUrl,
-                              dot: false,
-                            ),
                           ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
+                          child: Padding(
+                            padding: const EdgeInsets.all(12),
+                            child: Row(
                               children: [
-                                Row(
-                                  children: [
-                                    Expanded(
-                                      child: Text(other.name, style: T.t2),
+                                GestureDetector(
+                                  onTap: () => Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (_) =>
+                                          AlumniProfileScreen(alumni: other),
                                     ),
-                                    if (thread.lastMessageAt != null)
-                                      Text(
-                                        _timeLabel(thread.lastMessageAt!),
-                                        style: T.caption.copyWith(
-                                          color: AppColors.primary,
-                                          fontWeight: FontWeight.w600,
-                                        ),
-                                      ),
-                                  ],
+                                  ),
+                                  child: AvatarWidget(
+                                    initials: other.initials,
+                                    color: other.color,
+                                    size: 48,
+                                    imageUrl: other.avatarUrl,
+                                    dot: false,
+                                  ),
                                 ),
-                                const SizedBox(height: 3),
-                                Text(
-                                  thread.lastMessage != null
-                                      ? (thread.lastSenderId == me.id
-                                            ? 'You: ${thread.lastMessage!}'
-                                            : thread.lastMessage!)
-                                      : 'Tap to view conversation',
-                                  style: T.caption,
-                                  overflow: TextOverflow.ellipsis,
-                                  maxLines: 1,
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Row(
+                                        children: [
+                                          Expanded(
+                                            child: Text(other.name, style: T.t2),
+                                          ),
+                                          if (thread.lastMessageAt != null)
+                                            Text(
+                                              _timeLabel(thread.lastMessageAt!),
+                                              style: T.caption.copyWith(
+                                                color: AppColors.primary,
+                                                fontWeight: FontWeight.w600,
+                                              ),
+                                            ),
+                                        ],
+                                      ),
+                                      const SizedBox(height: 3),
+                                      Text(
+                                        thread.lastMessage != null
+                                            ? (thread.lastSenderId == me.id
+                                                ? 'You: ${thread.lastMessage!}'
+                                                : thread.lastMessage!)
+                                            : 'Tap to view conversation',
+                                        style: T.caption,
+                                        overflow: TextOverflow.ellipsis,
+                                        maxLines: 1,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                const Icon(
+                                  Icons.chevron_right_rounded,
+                                  color: AppColors.textMuted,
+                                  size: 18,
                                 ),
                               ],
                             ),
                           ),
-                          const SizedBox(width: 8),
-                          const Icon(
-                            Icons.chevron_right_rounded,
-                            color: AppColors.textMuted,
-                            size: 18,
-                          ),
-                        ],
+                        ),
                       ),
                     ),
-                  ),
-                ),
-              );
-            },
+                  );
+                }),
+            ],
           ),
         );
       },
@@ -534,5 +663,206 @@ class _ChatListScreenState extends ConsumerState<ChatListScreen> {
     if (diff.inDays < 1) return '${diff.inHours}h';
     if (diff.inDays < 7) return '${diff.inDays}d';
     return '${local.day}/${local.month}';
+  }
+}
+
+class _BatchGroupTile extends ConsumerWidget {
+  final BatchGroup group;
+  final UserModel me;
+  final String? timeLabel;
+
+  const _BatchGroupTile({
+    required this.group,
+    required this.me,
+    this.timeLabel,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final unreadAsync = ref.watch(
+      batchGroupUnreadCountProvider((
+        groupId: group.id,
+        userId: me.id,
+        lastMessageAt: group.lastMessageAt,
+        lastSenderId: group.lastSenderId,
+      )),
+    );
+    final unreadCount = unreadAsync.valueOrNull ?? 0;
+
+    final String previewText;
+    if (group.lastMessage == null || group.lastMessage!.trim().isEmpty) {
+      previewText = 'Tap to chat with ${group.displayName}';
+    } else if (group.lastSenderId == me.id) {
+      previewText = 'You: ${group.lastMessage!}';
+    } else if (group.lastSenderName != null &&
+        group.lastSenderName!.trim().isNotEmpty) {
+      previewText = '${group.lastSenderName!}: ${group.lastMessage!}';
+    } else {
+      previewText = group.lastMessage!;
+    }
+
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: AppColors.primary.withValues(alpha: 0.28),
+          width: 1.2,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.primary.withValues(alpha: 0.06),
+            blurRadius: 6,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(14),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => BatchGroupChatScreen(group: group, me: me),
+            ),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Row(
+              children: [
+                Container(
+                  width: 48,
+                  height: 48,
+                  decoration: const BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: [AppColors.primary, AppColors.primaryLight],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    ),
+                    shape: BoxShape.circle,
+                  ),
+                  alignment: Alignment.center,
+                  child: Text(
+                    PmitBatchHelper.shortLabel(group.batch),
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 17,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Row(
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    group.displayName,
+                                    style: T.t2,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 6,
+                                    vertical: 2,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.primaryTint,
+                                    borderRadius: BorderRadius.circular(6),
+                                  ),
+                                  child: Text(
+                                    'GROUP',
+                                    style: T.label.copyWith(
+                                      color: AppColors.primary,
+                                      fontSize: 9,
+                                      letterSpacing: 0.4,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          if (timeLabel != null) ...[
+                            const SizedBox(width: 8),
+                            Text(
+                              timeLabel!,
+                              style: T.caption.copyWith(
+                                color: unreadCount > 0
+                                    ? AppColors.primary
+                                    : AppColors.textMuted,
+                                fontWeight: unreadCount > 0
+                                    ? FontWeight.w700
+                                    : FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              previewText,
+                              style: T.caption.copyWith(
+                                color: unreadCount > 0
+                                    ? AppColors.textDark
+                                    : AppColors.textMuted,
+                                fontWeight: unreadCount > 0
+                                    ? FontWeight.w600
+                                    : FontWeight.normal,
+                              ),
+                              overflow: TextOverflow.ellipsis,
+                              maxLines: 1,
+                            ),
+                          ),
+                          if (unreadCount > 0) ...[
+                            const SizedBox(width: 8),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 7,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: AppColors.primary,
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: Text(
+                                unreadCount >= 100 ? '99+' : '$unreadCount',
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 6),
+                const Icon(
+                  Icons.chevron_right_rounded,
+                  color: AppColors.textMuted,
+                  size: 18,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }
