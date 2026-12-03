@@ -6,6 +6,7 @@ import 'package:pmit_alumni/data/providers/providers.dart';
 import 'package:pmit_alumni/widgets/common_widgets.dart';
 import 'package:pmit_alumni/core/utils/toast_utils.dart';
 import 'package:pmit_alumni/core/services/session_service.dart';
+import 'forgot_password_screen.dart';
 import 'signup_screen.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
@@ -39,10 +40,26 @@ class _State extends ConsumerState<LoginScreen> {
   }
 
   Future<void> _login() async {
-    // Inline validation — show inline error banner for empty fields
-    if (_email.text.trim().isEmpty || _pass.text.isEmpty) {
-      setState(() => _err = 'Please fill in all fields.');
-      AppToast.error('Please fill in all fields.');
+    final email = _email.text.trim();
+    final password = _pass.text;
+
+    // Inline validation — show short toast + inline error banner
+    if (email.isEmpty || password.isEmpty) {
+      const msg = 'Please enter email and password.';
+      setState(() {
+        _err = msg;
+        _pendingApproval = false;
+      });
+      AppToast.error(msg);
+      return;
+    }
+    if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email)) {
+      const msg = 'Please enter a valid email address.';
+      setState(() {
+        _err = msg;
+        _pendingApproval = false;
+      });
+      AppToast.error(msg);
       return;
     }
     setState(() {
@@ -54,14 +71,14 @@ class _State extends ConsumerState<LoginScreen> {
     final err = await ref
         .read(authProvider.notifier)
         .signIn(
-          email: _email.text,
-          password: _pass.text,
+          email: email,
+          password: password,
           rememberMe: _rememberMe,
         );
 
     if (mounted) {
       if (err == 'PENDING_APPROVAL') {
-        // Show the inline pending banner — no toast needed here
+        // Toast already shown by AuthNotifier; also show inline pending banner
         setState(() {
           _loading = false;
           _pendingApproval = true;
@@ -189,14 +206,14 @@ class _State extends ConsumerState<LoginScreen> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                'Waiting for Approval',
+                                'Not Approved Yet',
                                 style: T.t2.copyWith(
                                   color: const Color(0xFFF57F17),
                                 ),
                               ),
                               const SizedBox(height: 2),
                               Text(
-                                'Your account is pending admin approval. Please try again later.',
+                                'Your account is not approved yet. Please contact with admin.',
                                 style: T.small.copyWith(
                                   color: const Color(0xFF7B5800),
                                 ),
@@ -266,15 +283,28 @@ class _State extends ConsumerState<LoginScreen> {
                       ),
                     ),
                     // Forgot password
-                    // TextButton(
-                    //   onPressed: () {},
-                    //   style: TextButton.styleFrom(
-                    //     padding: const EdgeInsets.symmetric(horizontal: 4),
-                    //     minimumSize: Size.zero,
-                    //     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    //   ),
-                    //   child: Text('Forgot Password?', style: T.small.copyWith(color: AppColors.gold)),
-                    // ),
+                    TextButton(
+                      onPressed: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => ForgotPasswordScreen(
+                            initialEmail: _email.text.trim(),
+                          ),
+                        ),
+                      ),
+                      style: TextButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                        minimumSize: Size.zero,
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                      child: Text(
+                        'Forgot Password?',
+                        style: T.small.copyWith(
+                          color: AppColors.primaryLight,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
                   ],
                 ),
                 const SizedBox(height: 16),

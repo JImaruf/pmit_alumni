@@ -90,6 +90,31 @@ class AuthRepository {
 
   Future<void> signOut() => supabase.auth.signOut();
 
+  /// Sends a password recovery email containing a 6-digit OTP token.
+  Future<void> sendPasswordResetOtp(String email) async {
+    await supabase.auth.resetPasswordForEmail(email.trim());
+  }
+
+  /// Verifies the 6-digit password recovery OTP sent to [email].
+  Future<void> verifyRecoveryOtp({
+    required String email,
+    required String otp,
+  }) async {
+    await supabase.auth.verifyOTP(
+      email: email.trim(),
+      token: otp.trim(),
+      type: OtpType.recovery,
+    );
+  }
+
+  /// Updates the password for the active recovery session and signs out cleanly.
+  Future<void> updateRecoveredPassword(String newPassword) async {
+    await supabase.auth.updateUser(
+      UserAttributes(password: newPassword),
+    );
+    await supabase.auth.signOut();
+  }
+
   Future<UserModel?> fetchProfile() async {
     final uid = currentUser?.id;
     if (uid == null) return null;

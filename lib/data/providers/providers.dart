@@ -577,13 +577,28 @@ class AuthNotifier extends StateNotifier<AsyncValue<UserModel?>> {
     } on AuthException catch (e) {
       state = const AsyncValue.data(null);
       final errMsg = _parse(e.message);
-      if (errMsg != 'PENDING_APPROVAL') AppToast.error(errMsg);
+      if (errMsg == 'PENDING_APPROVAL') {
+        AppToast.warning('Not approved yet. Contact with admin.');
+      } else {
+        AppToast.error(errMsg);
+      }
+      return errMsg;
+    } on PostgrestException catch (e) {
+      state = const AsyncValue.data(null);
+      log('AuthNotifier.signIn PostgrestException: ${e.code} ${e.message}');
+      final errMsg = _parse('${e.code ?? ''} ${e.message}');
+      AppToast.error(errMsg);
       return errMsg;
     } catch (e) {
       state = const AsyncValue.data(null);
       final raw = e.toString().replaceFirst('Exception: ', '');
+      log('AuthNotifier.signIn error: $raw');
       final errMsg = _parse(raw);
-      if (errMsg != 'PENDING_APPROVAL') AppToast.error(errMsg);
+      if (errMsg == 'PENDING_APPROVAL') {
+        AppToast.warning('Not approved yet. Contact with admin.');
+      } else {
+        AppToast.error(errMsg);
+      }
       return errMsg;
     }
   }
@@ -600,32 +615,106 @@ class AuthNotifier extends StateNotifier<AsyncValue<UserModel?>> {
     AppToast.logout();
   }
 
+  Future<String?> sendPasswordResetOtp(String email) async {
+    try {
+      await _repo.sendPasswordResetOtp(email);
+      return null;
+    } on AuthException catch (e) {
+      return _parse(e.message);
+    } catch (e) {
+      return _parse(e.toString().replaceFirst('Exception: ', ''));
+    }
+  }
+
+  Future<String?> verifyRecoveryOtp({
+    required String email,
+    required String otp,
+  }) async {
+    try {
+      await _repo.verifyRecoveryOtp(email: email, otp: otp);
+      return null;
+    } on AuthException catch (e) {
+      return _parse(e.message);
+    } catch (e) {
+      return _parse(e.toString().replaceFirst('Exception: ', ''));
+    }
+  }
+
+  Future<String?> updateRecoveredPassword(String newPassword) async {
+    try {
+      await _repo.updateRecoveredPassword(newPassword);
+      return null;
+    } on AuthException catch (e) {
+      return _parse(e.message);
+    } catch (e) {
+      return _parse(e.toString().replaceFirst('Exception: ', ''));
+    }
+  }
+
+  Future<void> clearRecoverySessionIfAny() async {
+    if (_repo.currentSession != null) {
+      try {
+        await _repo.signOut();
+      } catch (_) {}
+    }
+  }
+
   String _parse(String m) {
+    final ml = m.toLowerCase();
     if (m.contains('PENDING_APPROVAL')) return 'PENDING_APPROVAL';
     if (m.contains('ACCOUNT_REJECTED')) {
-      return 'Your account has been rejected by the admin.';
+      return 'Account rejected. Contact with admin.';
     }
-    if (m.contains('already registered')) return 'Email is already registered.';
-    if (m.contains('Invalid login')) return 'Incorrect email or password.';
-    if (m.contains('invalid_credentials')) {
-      return 'Incorrect email or password.';
+    if (ml.contains('already registered')) return 'Email is already registered.';
+    if (ml.contains('invalid login') ||
+        ml.contains('invalid_credentials') ||
+        ml.contains('invalid_grant')) {
+      return 'Wrong email or password.';
     }
-    if (m.contains('Email not confirmed')) {
-      return 'Please confirm your email first.';
+    if (ml.contains('email not confirmed') ||
+        ml.contains('email_not_confirmed')) {
+      return 'Please verify your email first.';
     }
-    if (m.contains('Password should')) {
+    if (ml.contains('password should')) {
       return 'Password must be at least 6 characters.';
     }
-    if (m.contains('network')) {
-      return 'Network error. Please check your connection.';
+    if (ml.contains('new password should be different')) {
+      return 'New password must be different from your current password.';
     }
-    if (m.contains('user not found') || m.contains('User not found')) {
-      return 'No account found with this email.';
+    if (ml.contains('token has expired') ||
+        ml.contains('otp_expired') ||
+        ml.contains('invalid token')) {
+      return 'Verification code is invalid or expired. Please request a new one.';
     }
-    if (m.toLowerCase().contains('invalid email') ||
-        m.toLowerCase().contains('email address is invalid') ||
-        m.toLowerCase().contains('email format')) {
+    if (ml.contains('rate limit') ||
+        ml.contains('too many requests') ||
+        ml.contains('for security purposes') ||
+        ml.contains('over_email_send_rate_limit')) {
+      return 'Too many attempts. Please wait a moment.';
+    }
+    if (ml.contains('pgrst116') || ml.contains('0 rows')) {
+      return 'Account profile not found. Contact with admin.';
+    }
+    if (ml.contains('network') ||
+        ml.contains('socketexception') ||
+        ml.contains('failed host lookup') ||
+        ml.contains('clientexception') ||
+        ml.contains('connection') ||
+        ml.contains('timed out') ||
+        ml.contains('timeout')) {
+      return 'No internet connection. Please try again.';
+    }
+    if (ml.contains('user not found')) {
+      return 'Wrong email or password.';
+    }
+    if (ml.contains('invalid email') ||
+        ml.contains('email address is invalid') ||
+        ml.contains('email format') ||
+        ml.contains('unable to validate email')) {
       return 'Invalid email address.';
+    }
+    if (m.length > 90) {
+      return 'Login failed. Please try again.';
     }
     return m;
   }
