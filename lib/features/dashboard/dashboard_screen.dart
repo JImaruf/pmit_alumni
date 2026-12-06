@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pmit_alumni/core/theme/app_colors.dart';
 import 'package:pmit_alumni/core/theme/app_text_styles.dart';
+import 'package:pmit_alumni/data/models/user_model.dart';
 import 'package:pmit_alumni/data/providers/providers.dart';
 import 'package:pmit_alumni/widgets/common_widgets.dart';
 import 'package:pmit_alumni/features/search/alumni_profile_screen.dart';
@@ -16,8 +17,11 @@ class DashboardScreen extends ConsumerWidget {
     final alumniAsync = ref.watch(alumniListProvider(me.id));
 
     return SafeArea(
-      child: CustomScrollView(
-        slivers: [
+      child: RefreshIndicator(
+        onRefresh: () => ref.refresh(alumniListProvider(me.id).future),
+        child: CustomScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          slivers: [
           // ── Gradient header ──────────────────────────────
           SliverToBoxAdapter(
             child: Container(
@@ -118,10 +122,17 @@ class DashboardScreen extends ConsumerWidget {
                   ),
                   error: (_, __) => const SizedBox.shrink(),
                   data: (all) {
-                    final approved = all.where((a) => a.isApproved).toList();
+                    final approved = <UserModel>[
+                      if (me.isApproved) me,
+                      ...all.where((a) => a.isApproved ),
+                    ];
                     final companies = approved
-                        .map((a) => a.company)
+                        .map((a) => a.company?.trim())
                         .where((c) => c != null && c.isNotEmpty)
+                        .toSet();
+                    final batches = approved
+                        .map((a) => a.batch.trim())
+                        .where((b) => b.isNotEmpty)
                         .toSet();
                     return Row(
                       children: [
@@ -139,7 +150,7 @@ class DashboardScreen extends ConsumerWidget {
                         const SizedBox(width: 8),
                         _StatCard(
                           icon: Icons.school_rounded,
-                          value: '8',
+                          value: '${batches.length}',
                           label: 'Batches',
                         ),
                       ],
@@ -285,6 +296,7 @@ class DashboardScreen extends ConsumerWidget {
             ),
           ),
         ],
+        ),
       ),
     );
   }
