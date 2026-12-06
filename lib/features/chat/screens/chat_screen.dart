@@ -60,10 +60,9 @@ class _State extends ConsumerState<ChatScreen> {
     // 2. Query backend for existing thread
     setState(() => _resolvingChat = true);
     try {
-      final cid = await ref.read(chatRepoProvider).findThreadId(
-        widget.me.id,
-        widget.other.id,
-      );
+      final cid = await ref
+          .read(chatRepoProvider)
+          .findThreadId(widget.me.id, widget.other.id);
       if (mounted) {
         setState(() {
           _chatId = cid;
@@ -160,19 +159,19 @@ class _State extends ConsumerState<ChatScreen> {
   @override
   Widget build(BuildContext context) {
     // Listen for incoming thread creation from the other user
-    ref.listen<AsyncValue<List<ChatThread>>>(
-      threadsProvider(widget.me.id),
-      (prev, next) {
-        if (_chatId == null && next.hasValue) {
-          for (final t in next.value!) {
-            if (t.participantIds.contains(widget.other.id)) {
-              setState(() => _chatId = t.id);
-              break;
-            }
+    ref.listen<AsyncValue<List<ChatThread>>>(threadsProvider(widget.me.id), (
+      prev,
+      next,
+    ) {
+      if (_chatId == null && next.hasValue) {
+        for (final t in next.value!) {
+          if (t.participantIds.contains(widget.other.id)) {
+            setState(() => _chatId = t.id);
+            break;
           }
         }
-      },
-    );
+      }
+    });
 
     final msgsAsync = _chatId == null
         ? const AsyncValue.data(<MessageModel>[])
@@ -235,8 +234,10 @@ class _State extends ConsumerState<ChatScreen> {
             child: _resolvingChat
                 ? const Center(child: CircularProgressIndicator())
                 : msgsAsync.when(
-                    loading: () => const Center(child: CircularProgressIndicator()),
-                    error: (e, _) => Center(child: Text('Error: $e', style: T.small)),
+                    loading: () =>
+                        const Center(child: CircularProgressIndicator()),
+                    error: (e, _) =>
+                        Center(child: Text('Error: $e', style: T.small)),
                     data: (msgs) {
                       if (msgs.isNotEmpty) {
                         if (!_initialScrolled) {
@@ -247,47 +248,48 @@ class _State extends ConsumerState<ChatScreen> {
                         }
                       }
                       if (msgs.isEmpty) {
-                  return Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        GestureDetector(
-                          onTap: () => Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) =>
-                                  AlumniProfileScreen(alumni: widget.other),
-                            ),
+                        return Center(
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              GestureDetector(
+                                onTap: () => Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) => AlumniProfileScreen(
+                                      alumni: widget.other,
+                                    ),
+                                  ),
+                                ),
+                                child: AvatarWidget(
+                                  initials: widget.other.initials,
+                                  color: widget.other.color,
+                                  size: 64,
+                                  imageUrl: widget.other.avatarUrl,
+                                ),
+                              ),
+                              const SizedBox(height: 12),
+                              Text(
+                                'Say hello to ${widget.other.name.split(' ').first}!',
+                                style: T.small,
+                              ),
+                            ],
                           ),
-                          child: AvatarWidget(
-                            initials: widget.other.initials,
-                            color: widget.other.color,
-                            size: 64,
-                            imageUrl: widget.other.avatarUrl,
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        Text(
-                          'Say hello to ${widget.other.name.split(' ').first}!',
-                          style: T.small,
-                        ),
-                      ],
-                    ),
-                  );
-                }
+                        );
+                      }
 
-                return ListView.builder(
-                  controller: _scrollCtrl,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 12,
+                      return ListView.builder(
+                        controller: _scrollCtrl,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 12,
+                        ),
+                        itemCount: msgs.length,
+                        itemBuilder: (_, i) =>
+                            _Bubble(msg: msgs[i], meId: widget.me.id),
+                      );
+                    },
                   ),
-                  itemCount: msgs.length,
-                  itemBuilder: (_, i) =>
-                      _Bubble(msg: msgs[i], meId: widget.me.id),
-                );
-              },
-            ),
           ),
 
           // Input bar
@@ -300,6 +302,7 @@ class _State extends ConsumerState<ChatScreen> {
             child: SafeArea(
               top: false,
               child: Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   // Image picker button
                   GestureDetector(
@@ -307,7 +310,7 @@ class _State extends ConsumerState<ChatScreen> {
                     child: Container(
                       width: 40,
                       height: 40,
-                      margin: const EdgeInsets.only(right: 8),
+                      margin: const EdgeInsets.only(right: 8, bottom: 2),
                       decoration: BoxDecoration(
                         color: AppColors.primaryTint,
                         borderRadius: BorderRadius.circular(12),
@@ -323,7 +326,10 @@ class _State extends ConsumerState<ChatScreen> {
                   Expanded(
                     child: TextField(
                       controller: _ctrl,
-                      onSubmitted: (_) => _sendText(),
+                      minLines: 1,
+                      maxLines: 3,
+                      keyboardType: TextInputType.multiline,
+                      textInputAction: TextInputAction.newline,
                       textCapitalization: TextCapitalization.sentences,
                       style: T.b2.copyWith(color: AppColors.textDark),
                       decoration: InputDecoration(
@@ -336,15 +342,15 @@ class _State extends ConsumerState<ChatScreen> {
                           vertical: 10,
                         ),
                         border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(24),
+                          borderRadius: BorderRadius.circular(20),
                           borderSide: const BorderSide(color: AppColors.border),
                         ),
                         enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(24),
+                          borderRadius: BorderRadius.circular(20),
                           borderSide: const BorderSide(color: AppColors.border),
                         ),
                         focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(24),
+                          borderRadius: BorderRadius.circular(20),
                           borderSide: const BorderSide(
                             color: AppColors.primary,
                             width: 1.5,

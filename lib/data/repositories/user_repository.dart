@@ -188,25 +188,29 @@ class UserRepository {
 
   // ── Admin methods ──────────────────────────────────────────────────
 
-  /// Returns all users with status = 'pending'
+  /// Returns all users with status = 'pending' (newest first)
   Future<List<UserModel>> fetchPendingUsers() async {
     final data = await supabase
         .from(Repository.profiles)
         .select()
         .eq('status', 'pending')
-        .order('created_at', ascending: true);
+        .order('created_at', ascending: false);
     return (data as List)
         .map((e) => UserModel.fromMap(e as Map<String, dynamic>))
         .toList();
   }
 
-  /// Streams pending users in real-time
+  /// Streams pending users in real-time (newest first)
   Stream<List<UserModel>> streamPendingUsers() => supabase
       .from(Repository.profiles)
       .stream(primaryKey: ['id'])
       .eq('status', 'pending')
-      .order('created_at', ascending: true)
-      .map((d) => d.map((e) => UserModel.fromMap(e)).toList());
+      .order('created_at', ascending: false)
+      .map((d) {
+        final list = d.map((e) => UserModel.fromMap(e)).toList();
+        list.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+        return list;
+      });
 
   /// Streams all non-admin users (approved + rejected)
   Stream<List<UserModel>> streamAllGeneralUsers() => supabase
@@ -248,7 +252,7 @@ class UserRepository {
         .toList();
   }
 
-  /// Server-side ilike search over pending users (used when search bar is active).
+  /// Server-side ilike search over pending users (used when search bar is active, newest first).
   Future<List<UserModel>> fetchPendingUsersSearch(String query) async {
     final q = query.trim();
     if (q.isEmpty) return fetchPendingUsers();
@@ -257,7 +261,7 @@ class UserRepository {
         .select()
         .eq('status', 'pending')
         .or('name.ilike.%$q%,batch.ilike.%$q%,roll_id.ilike.%$q%')
-        .order('created_at', ascending: true);
+        .order('created_at', ascending: false);
     return (data as List)
         .map((e) => UserModel.fromMap(e as Map<String, dynamic>))
         .toList();

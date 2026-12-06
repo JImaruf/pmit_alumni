@@ -5,10 +5,12 @@ import '../../core/theme/app_text_styles.dart';
 import '../../data/models/user_model.dart';
 import '../../data/providers/providers.dart';
 import '../../widgets/common_widgets.dart';
+import '../profile/screens/profile_screen.dart';
 import '../search/alumni_profile_screen.dart';
 
 class CompaniesScreen extends ConsumerStatefulWidget {
-  const CompaniesScreen({super.key});
+  final void Function(int)? onNavigate;
+  const CompaniesScreen({super.key, this.onNavigate});
   @override
   ConsumerState<CompaniesScreen> createState() => _State();
 }
@@ -56,11 +58,17 @@ class _State extends ConsumerState<CompaniesScreen> {
               loading: () => const Center(child: CircularProgressIndicator()),
               error: (e, _) => Center(child: Text('Error: $e', style: T.small)),
               data: (alumni) {
+                // Include current user so their own company and membership are shown
+                final allAlumni = <UserModel>[
+                  if (me.isApproved) me,
+                  ...alumni.where((a) => a.id != me.id),
+                ];
+
                 // Group by company (approved alumni only)
                 final Map<String, List<UserModel>> grouped = {};
-                for (final a in alumni) {
+                for (final a in allAlumni) {
                   if (!a.isApproved || a.company == null || a.company!.trim().isEmpty) continue;
-                  grouped.putIfAbsent(a.company!, () => []).add(a);
+                  grouped.putIfAbsent(a.company!.trim(), () => []).add(a);
                 }
 
                 // Filter logic based on query
@@ -247,15 +255,54 @@ class _State extends ConsumerState<CompaniesScreen> {
                                           bottom: 6,
                                         ),
                                         child: GestureDetector(
-                                          onTap: () => Navigator.push(
-                                            context,
-                                            MaterialPageRoute(
-                                              builder: (_) =>
-                                                  AlumniProfileScreen(
-                                                    alumni: a,
+                                          onTap: () {
+                                            if (a.id == me.id) {
+                                              if (widget.onNavigate != null) {
+                                                widget.onNavigate!(5);
+                                              } else {
+                                                Navigator.push(
+                                                  context,
+                                                  MaterialPageRoute(
+                                                    builder: (_) => Scaffold(
+                                                      appBar: AppBar(
+                                                        backgroundColor:
+                                                            AppColors.surface,
+                                                        leading: IconButton(
+                                                          icon: const Icon(
+                                                            Icons
+                                                                .arrow_back_ios_rounded,
+                                                            color: AppColors
+                                                                .primary,
+                                                            size: 20,
+                                                          ),
+                                                          onPressed: () =>
+                                                              Navigator.pop(
+                                                                context,
+                                                              ),
+                                                        ),
+                                                        title: Text(
+                                                          'My Profile',
+                                                          style: T.h3,
+                                                        ),
+                                                      ),
+                                                      body:
+                                                          const ProfileScreen(),
+                                                    ),
                                                   ),
-                                            ),
-                                          ),
+                                                );
+                                              }
+                                              return;
+                                            }
+                                            Navigator.push(
+                                              context,
+                                              MaterialPageRoute(
+                                                builder: (_) =>
+                                                    AlumniProfileScreen(
+                                                      alumni: a,
+                                                    ),
+                                              ),
+                                            );
+                                          },
                                           child: Container(
                                             padding: const EdgeInsets.all(12),
                                             decoration: BoxDecoration(
@@ -289,7 +336,12 @@ class _State extends ConsumerState<CompaniesScreen> {
                                                         CrossAxisAlignment
                                                             .start,
                                                     children: [
-                                                      Text(a.name, style: T.t2),
+                                                      Text(
+                                                        a.id == me.id
+                                                            ? '${a.name} (You)'
+                                                            : a.name,
+                                                        style: T.t2,
+                                                      ),
                                                       Text(
                                                         a.role ?? '',
                                                         style: T.caption,

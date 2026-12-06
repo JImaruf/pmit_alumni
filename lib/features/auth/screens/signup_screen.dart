@@ -26,6 +26,7 @@ class _State extends ConsumerState<SignupScreen> {
   final _confirm = TextEditingController();
 
   String _batch = PmitBatchHelper.batches.first;
+  String _lastRollText = '';
   bool _obs = true, _loading = false, _registered = false;
   String? _err;
   ParsedRollId? _parsed;
@@ -33,9 +34,21 @@ class _State extends ConsumerState<SignupScreen> {
   @override
   void initState() {
     super.initState();
-    _roll.addListener(
-      () => setState(() => _parsed = RollIdUtils.parse(_roll.text)),
-    );
+    _roll.addListener(() {
+      final text = _roll.text;
+      final parsed = RollIdUtils.parse(text);
+      setState(() {
+        _parsed = parsed;
+        if (text != _lastRollText) {
+          _lastRollText = text;
+          final detectedBatch = parsed?.batch;
+          if (detectedBatch != null &&
+              PmitBatchHelper.batches.contains(detectedBatch)) {
+            _batch = detectedBatch;
+          }
+        }
+      });
+    });
   }
 
   @override
@@ -186,7 +199,22 @@ class _State extends ConsumerState<SignupScreen> {
                   ),
                   const SizedBox(height: 16),
 
-                  Text('BATCH', style: T.label),
+                  Row(
+                    children: [
+                      Text('BATCH', style: T.label),
+                      if (_parsed?.batch != null &&
+                          _batch == _parsed!.batch) ...[
+                        const SizedBox(width: 8),
+                        Text(
+                          'Auto-detected from Roll ID',
+                          style: T.caption.copyWith(
+                            color: AppColors.success,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
                   const SizedBox(height: 6),
                   DropdownButtonFormField<String>(
                     value: _batch,

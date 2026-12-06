@@ -600,7 +600,7 @@ class PostCard extends ConsumerWidget {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
-      builder: (_) => _LikersSheet(likers: likers, ref: ref),
+      builder: (_) => _LikersSheet(likers: likers),
     );
   }
 
@@ -613,7 +613,7 @@ class PostCard extends ConsumerWidget {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
-      builder: (_) => _CommentsSheet(post: post, me: me, ref: ref),
+      builder: (_) => _CommentsSheet(post: post, me: me),
     );
   }
 
@@ -666,8 +666,7 @@ class _ActionBtn extends StatelessWidget {
 
 class _LikersSheet extends StatelessWidget {
   final List<Map<String, dynamic>> likers;
-  final WidgetRef ref;
-  const _LikersSheet({required this.likers, required this.ref});
+  const _LikersSheet({required this.likers});
 
   @override
   Widget build(BuildContext context) => SafeArea(
@@ -707,21 +706,15 @@ class _LikersSheet extends StatelessWidget {
               imageUrl: avatar,
             ),
             title: GestureDetector(
-              onTap: () async {
+              onTap: () {
+                if (uid.isEmpty) return;
                 Navigator.pop(context);
-                final users = await ref.read(userRepoProvider).fetchAll();
-                final user = users.cast<UserModel?>().firstWhere(
-                  (u) => u!.id == uid,
-                  orElse: () => null,
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => AlumniProfileScreen(userId: uid),
+                  ),
                 );
-                if (user != null && context.mounted) {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => AlumniProfileScreen(alumni: user),
-                    ),
-                  );
-                }
               },
               child: Text(name, style: T.t2.copyWith(color: AppColors.primary)),
             ),
@@ -736,21 +729,19 @@ class _LikersSheet extends StatelessWidget {
 
 // ── Comments Sheet ────────────────────────────────────────────────
 
-class _CommentsSheet extends StatefulWidget {
+class _CommentsSheet extends ConsumerStatefulWidget {
   final PostModel post;
   final UserModel me;
-  final WidgetRef ref;
   const _CommentsSheet({
     required this.post,
     required this.me,
-    required this.ref,
   });
 
   @override
-  State<_CommentsSheet> createState() => _CommentsSheetState();
+  ConsumerState<_CommentsSheet> createState() => _CommentsSheetState();
 }
 
-class _CommentsSheetState extends State<_CommentsSheet> {
+class _CommentsSheetState extends ConsumerState<_CommentsSheet> {
   final _ctrl = TextEditingController();
   bool _sending = false;
 
@@ -761,15 +752,15 @@ class _CommentsSheetState extends State<_CommentsSheet> {
   }
 
   Future<void> _send() async {
-    if (_ctrl.text.trim().isEmpty) return;
+    if (_ctrl.text.trim().isEmpty || _sending) return;
     final text = _ctrl.text.trim();
     _ctrl.clear();
     setState(() => _sending = true);
     try {
-      await widget.ref
+      await ref
           .read(postRepoProvider)
           .addComment(postId: widget.post.id, author: widget.me, content: text);
-      widget.ref
+      ref
           .read(feedProvider(widget.me.id).notifier)
           .incrementCommentCountOptimistically(widget.post.id);
     } finally {
@@ -777,9 +768,21 @@ class _CommentsSheetState extends State<_CommentsSheet> {
     }
   }
 
+  void _openCommenterProfile(String authorId) {
+    Navigator.pop(context);
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => authorId == widget.me.id
+            ? AlumniProfileScreen(alumni: widget.me)
+            : AlumniProfileScreen(userId: authorId),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final commentsAsync = widget.ref.watch(commentsProvider(widget.post.id));
+    final commentsAsync = ref.watch(commentsProvider(widget.post.id));
     final mediaQuery = MediaQuery.of(context);
     final viewInsetsBottom = mediaQuery.viewInsets.bottom;
     final topPadding = mediaQuery.padding.top;
@@ -853,27 +856,7 @@ class _CommentsSheetState extends State<_CommentsSheet> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               GestureDetector(
-                                onTap: () async {
-                                  Navigator.pop(context);
-                                  final users = await widget.ref
-                                      .read(userRepoProvider)
-                                      .fetchAll();
-                                  final user = users
-                                      .cast<UserModel?>()
-                                      .firstWhere(
-                                        (u) => u!.id == c.authorId,
-                                        orElse: () => null,
-                                      );
-                                  if (user != null && context.mounted) {
-                                    Navigator.push(
-                                      context,
-                                      MaterialPageRoute(
-                                        builder: (_) =>
-                                            AlumniProfileScreen(alumni: user),
-                                      ),
-                                    );
-                                  }
-                                },
+                                onTap: () => _openCommenterProfile(c.authorId),
                                 child: AvatarWidget(
                                   initials: initials,
                                   color:
@@ -899,30 +882,9 @@ class _CommentsSheetState extends State<_CommentsSheet> {
                                       Row(
                                         children: [
                                           GestureDetector(
-                                            onTap: () async {
-                                              Navigator.pop(context);
-                                              final users = await widget.ref
-                                                  .read(userRepoProvider)
-                                                  .fetchAll();
-                                              final user = users
-                                                  .cast<UserModel?>()
-                                                  .firstWhere(
-                                                    (u) => u!.id == c.authorId,
-                                                    orElse: () => null,
-                                                  );
-                                              if (user != null &&
-                                                  context.mounted) {
-                                                Navigator.push(
-                                                  context,
-                                                  MaterialPageRoute(
-                                                    builder: (_) =>
-                                                        AlumniProfileScreen(
-                                                          alumni: user,
-                                                        ),
-                                                  ),
-                                                );
-                                              }
-                                            },
+                                            onTap: () => _openCommenterProfile(
+                                              c.authorId,
+                                            ),
                                             child: Text(
                                               c.authorName,
                                               style: T.t2.copyWith(
@@ -958,19 +920,26 @@ class _CommentsSheetState extends State<_CommentsSheet> {
               child: Padding(
                 padding: const EdgeInsets.symmetric(vertical: 8),
                 child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
-                    AvatarWidget(
-                      initials: widget.me.initials,
-                      color: widget.me.color,
-                      size: 36,
-                      imageUrl: widget.me.avatarUrl,
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 2),
+                      child: AvatarWidget(
+                        initials: widget.me.initials,
+                        color: widget.me.color,
+                        size: 36,
+                        imageUrl: widget.me.avatarUrl,
+                      ),
                     ),
                     const SizedBox(width: 8),
                     Expanded(
                       child: TextField(
                         controller: _ctrl,
                         style: T.b2.copyWith(color: AppColors.textDark),
-                        onSubmitted: (_) => _send(),
+                        minLines: 1,
+                        maxLines: 3,
+                        keyboardType: TextInputType.multiline,
+                        textInputAction: TextInputAction.newline,
                         textCapitalization: TextCapitalization.sentences,
                         decoration: InputDecoration(
                           hintText: 'Write a comment…',
@@ -982,15 +951,15 @@ class _CommentsSheetState extends State<_CommentsSheet> {
                             vertical: 10,
                           ),
                           border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(24),
+                            borderRadius: BorderRadius.circular(20),
                             borderSide: const BorderSide(color: AppColors.border),
                           ),
                           enabledBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(24),
+                            borderRadius: BorderRadius.circular(20),
                             borderSide: const BorderSide(color: AppColors.border),
                           ),
                           focusedBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(24),
+                            borderRadius: BorderRadius.circular(20),
                             borderSide: const BorderSide(
                               color: AppColors.primary,
                               width: 1.5,

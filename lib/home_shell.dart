@@ -33,7 +33,7 @@ class _State extends ConsumerState<HomeShell> {
     final screens = [
       DashboardScreen(onNavigate: _go),
       const SearchScreen(),
-      const CompaniesScreen(),
+      CompaniesScreen(onNavigate: _go),
       const FeedScreen(),
       const ChatListScreen(),
       const ProfileScreen(),

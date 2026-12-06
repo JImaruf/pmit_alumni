@@ -38,7 +38,8 @@ final authStateProvider = StreamProvider<AuthState>(
 
 // ── Comments stream ───────────────────────────────────────────────
 
-final commentsProvider = StreamProvider.family<List<CommentModel>, String>(
+final commentsProvider =
+    StreamProvider.autoDispose.family<List<CommentModel>, String>(
   (ref, postId) => ref.read(postRepoProvider).streamComments(postId),
 );
 
