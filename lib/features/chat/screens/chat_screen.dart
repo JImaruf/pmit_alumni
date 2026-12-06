@@ -42,7 +42,19 @@ class _State extends ConsumerState<ChatScreen> {
     _chatId = widget.chatId;
     if (_chatId == null) {
       _resolveChat();
+    } else {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _chatId != null) {
+          _markSeen(_chatId!);
+        }
+      });
     }
+  }
+
+  void _markSeen(String chatId, {DateTime? messageTime}) {
+    ref
+        .read(chatReadProvider(widget.me.id).notifier)
+        .markSeen(chatId, messageTime: messageTime);
   }
 
   Future<void> _resolveChat() async {
@@ -51,6 +63,7 @@ class _State extends ConsumerState<ChatScreen> {
     if (threads != null) {
       for (final t in threads) {
         if (t.participantIds.contains(widget.other.id)) {
+          _markSeen(t.id, messageTime: t.lastMessageAt);
           if (mounted) setState(() => _chatId = t.id);
           return;
         }
@@ -63,6 +76,9 @@ class _State extends ConsumerState<ChatScreen> {
       final cid = await ref
           .read(chatRepoProvider)
           .findThreadId(widget.me.id, widget.other.id);
+      if (cid != null) {
+        _markSeen(cid);
+      }
       if (mounted) {
         setState(() {
           _chatId = cid;
@@ -118,6 +134,7 @@ class _State extends ConsumerState<ChatScreen> {
         );
         setState(() => _chatId = cid);
       }
+      _markSeen(cid);
       _scrollToBottom(animate: true);
     } finally {
       if (mounted) setState(() => _sending = false);
@@ -146,6 +163,7 @@ class _State extends ConsumerState<ChatScreen> {
         );
         setState(() => _chatId = cid);
       }
+      _markSeen(cid);
       _scrollToBottom(animate: true);
     } catch (e) {
       if (mounted) {
@@ -158,20 +176,34 @@ class _State extends ConsumerState<ChatScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // Listen for incoming thread creation from the other user
+    // Listen for incoming thread updates / creation from the other user
     ref.listen<AsyncValue<List<ChatThread>>>(threadsProvider(widget.me.id), (
       prev,
       next,
     ) {
-      if (_chatId == null && next.hasValue) {
+      if (next.hasValue) {
         for (final t in next.value!) {
           if (t.participantIds.contains(widget.other.id)) {
-            setState(() => _chatId = t.id);
+            if (_chatId == null) {
+              setState(() => _chatId = t.id);
+            }
+            _markSeen(t.id, messageTime: t.lastMessageAt);
             break;
           }
         }
       }
     });
+
+    if (_chatId != null) {
+      ref.listen<AsyncValue<List<MessageModel>>>(messagesProvider(_chatId!), (
+        prev,
+        next,
+      ) {
+        if (next.hasValue && next.value!.isNotEmpty) {
+          _markSeen(_chatId!, messageTime: next.value!.last.sentAt);
+        }
+      });
+    }
 
     final msgsAsync = _chatId == null
         ? const AsyncValue.data(<MessageModel>[])

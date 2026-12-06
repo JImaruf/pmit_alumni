@@ -356,6 +356,8 @@ class _ChatListScreenState extends ConsumerState<ChatListScreen> {
 
   // ── Conversation Inbox View (Existing Conversations Only) ───────
   Widget _buildInbox(UserModel me, AsyncValue<List<InboxItem>> inboxAsync) {
+    final readMap = ref.watch(chatReadProvider(me.id));
+
     return inboxAsync.when(
       loading: () => const Center(child: CircularProgressIndicator()),
       error: (e, _) => Center(
@@ -426,12 +428,22 @@ class _ChatListScreenState extends ConsumerState<ChatListScreen> {
               final item = conversations[i];
               final other = item.otherUser;
               final thread = item.thread;
+              final lastAt = thread.lastMessageAt?.toUtc();
+              final lastSeen = readMap[thread.id];
+              final isUnread =
+                  lastAt != null &&
+                  thread.lastSenderId != me.id &&
+                  (lastSeen == null || lastAt.isAfter(lastSeen));
 
               return Container(
                 decoration: BoxDecoration(
                   color: AppColors.surface,
                   borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: AppColors.border),
+                  border: Border.all(
+                    color: isUnread
+                        ? AppColors.primary.withValues(alpha: 0.35)
+                        : AppColors.border,
+                  ),
                   boxShadow: [
                     BoxShadow(
                       color: AppColors.primary.withValues(alpha: 0.04),
@@ -445,13 +457,24 @@ class _ChatListScreenState extends ConsumerState<ChatListScreen> {
                   borderRadius: BorderRadius.circular(14),
                   child: InkWell(
                     borderRadius: BorderRadius.circular(14),
-                    onTap: () => Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) =>
-                            ChatScreen(other: other, me: me, chatId: thread.id),
-                      ),
-                    ),
+                    onTap: () {
+                      ref
+                          .read(chatReadProvider(me.id).notifier)
+                          .markSeen(
+                            thread.id,
+                            messageTime: thread.lastMessageAt,
+                          );
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => ChatScreen(
+                            other: other,
+                            me: me,
+                            chatId: thread.id,
+                          ),
+                        ),
+                      );
+                    },
                     child: Padding(
                       padding: const EdgeInsets.all(12),
                       child: Row(
@@ -480,14 +503,25 @@ class _ChatListScreenState extends ConsumerState<ChatListScreen> {
                                 Row(
                                   children: [
                                     Expanded(
-                                      child: Text(other.name, style: T.t2),
+                                      child: Text(
+                                        other.name,
+                                        style: T.t2.copyWith(
+                                          fontWeight: isUnread
+                                              ? FontWeight.w800
+                                              : FontWeight.w600,
+                                        ),
+                                      ),
                                     ),
                                     if (thread.lastMessageAt != null)
                                       Text(
                                         _timeLabel(thread.lastMessageAt!),
                                         style: T.caption.copyWith(
-                                          color: AppColors.primary,
-                                          fontWeight: FontWeight.w600,
+                                          color: isUnread
+                                              ? AppColors.primary
+                                              : AppColors.textMuted,
+                                          fontWeight: isUnread
+                                              ? FontWeight.w700
+                                              : FontWeight.w500,
                                         ),
                                       ),
                                   ],
@@ -499,7 +533,14 @@ class _ChatListScreenState extends ConsumerState<ChatListScreen> {
                                             ? 'You: ${thread.lastMessage!}'
                                             : thread.lastMessage!)
                                       : 'Tap to view conversation',
-                                  style: T.caption,
+                                  style: T.caption.copyWith(
+                                    color: isUnread
+                                        ? AppColors.textDark
+                                        : AppColors.textMuted,
+                                    fontWeight: isUnread
+                                        ? FontWeight.w700
+                                        : FontWeight.normal,
+                                  ),
                                   overflow: TextOverflow.ellipsis,
                                   maxLines: 1,
                                 ),
@@ -507,11 +548,21 @@ class _ChatListScreenState extends ConsumerState<ChatListScreen> {
                             ),
                           ),
                           const SizedBox(width: 8),
-                          const Icon(
-                            Icons.chevron_right_rounded,
-                            color: AppColors.textMuted,
-                            size: 18,
-                          ),
+                          if (isUnread)
+                            Container(
+                              width: 10,
+                              height: 10,
+                              decoration: const BoxDecoration(
+                                color: AppColors.primary,
+                                shape: BoxShape.circle,
+                              ),
+                            )
+                          else
+                            const Icon(
+                              Icons.chevron_right_rounded,
+                              color: AppColors.textMuted,
+                              size: 18,
+                            ),
                         ],
                       ),
                     ),

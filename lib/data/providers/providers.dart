@@ -3,6 +3,7 @@ import 'dart:developer';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:pmit_alumni/core/services/chat_read_service.dart';
 import 'package:pmit_alumni/core/services/session_service.dart';
 import 'package:pmit_alumni/core/utils/toast_utils.dart';
 import 'package:pmit_alumni/data/models/message_model.dart';
@@ -53,6 +54,32 @@ final messagesProvider = StreamProvider.family<List<MessageModel>, String>(
 
 final threadsProvider = StreamProvider.family<List<ChatThread>, String>(
   (ref, uid) => ref.read(chatRepoProvider).streamThreads(uid),
+);
+
+// ── Chat Seen / Unread State ──────────────────────────────────────
+
+class ChatReadNotifier extends StateNotifier<Map<String, DateTime>> {
+  final String _myUid;
+
+  ChatReadNotifier(this._myUid)
+      : super(ChatReadService.loadForUser(_myUid));
+
+  Future<void> markSeen(String chatId, {DateTime? messageTime}) async {
+    final effective = await ChatReadService.markSeen(
+      _myUid,
+      chatId,
+      messageTime: messageTime,
+    );
+    final prev = state[chatId];
+    if (prev == null || effective.isAfter(prev)) {
+      state = {...state, chatId: effective};
+    }
+  }
+}
+
+final chatReadProvider =
+    StateNotifierProvider.family<ChatReadNotifier, Map<String, DateTime>, String>(
+  (ref, myUid) => ChatReadNotifier(myUid),
 );
 
 // ── Inbox Conversations Provider ──────────────────────────────────

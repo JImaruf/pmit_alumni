@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'core/services/chat_read_service.dart';
 import 'core/services/session_service.dart';
 import 'core/theme/app_theme.dart';
 import 'data/providers/providers.dart';
@@ -21,9 +22,10 @@ const _supabaseAnon =
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Initialise Hive for local session persistence (Remember Me)
+  // Initialise Hive for local session & read-state persistence
   await Hive.initFlutter();
   await SessionService.init();
+  await ChatReadService.init();
 
   await Supabase.initialize(
     url: _supabaseUrl,
