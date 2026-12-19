@@ -45,7 +45,10 @@ class _AdminFeedScreenState extends ConsumerState<AdminFeedScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final me = ref.watch(meProvider)!;
+    final me = ref.watch(meProvider);
+    if (me == null) {
+      return const Center(child: CircularProgressIndicator());
+    }
     final state = ref.watch(adminFeedProvider(me.id));
 
     return SafeArea(

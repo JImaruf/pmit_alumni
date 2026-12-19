@@ -22,7 +22,10 @@ class _State extends ConsumerState<SearchScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final me = ref.watch(meProvider)!;
+    final me = ref.watch(meProvider);
+    if (me == null) {
+      return const Center(child: CircularProgressIndicator());
+    }
     final resultsAsync = ref.watch(searchResultsProvider(_q));
 
     return SafeArea(

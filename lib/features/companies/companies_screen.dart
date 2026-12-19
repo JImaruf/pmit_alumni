@@ -28,7 +28,10 @@ class _State extends ConsumerState<CompaniesScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final me = ref.watch(meProvider)!;
+    final me = ref.watch(meProvider);
+    if (me == null) {
+      return const Center(child: CircularProgressIndicator());
+    }
     final alumniAsync = ref.watch(alumniListProvider(me.id));
 
     return SafeArea(
@@ -67,7 +70,10 @@ class _State extends ConsumerState<CompaniesScreen> {
                 // Group by company (approved alumni only)
                 final Map<String, List<UserModel>> grouped = {};
                 for (final a in allAlumni) {
-                  if (!a.isApproved || a.company == null || a.company!.trim().isEmpty) continue;
+                  if (!a.isApproved ||
+                      a.company == null ||
+                      a.company!.trim().isEmpty)
+                    continue;
                   grouped.putIfAbsent(a.company!.trim(), () => []).add(a);
                 }
 

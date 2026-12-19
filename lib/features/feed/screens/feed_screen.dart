@@ -48,7 +48,10 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final me = ref.watch(meProvider)!;
+    final me = ref.watch(meProvider);
+    if (me == null) {
+      return const Center(child: CircularProgressIndicator());
+    }
     final state = ref.watch(feedProvider(me.id));
 
     return SafeArea(
@@ -300,132 +303,132 @@ class _CreatePostSheetState extends State<_CreatePostSheet> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-            Row(
-              children: [
-                AvatarWidget(
-                  initials: widget.me.initials,
-                  color: widget.me.color,
-                  size: 40,
-                  imageUrl: widget.me.avatarUrl,
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(widget.me.name, style: T.t2),
-                      Text(widget.me.batch, style: T.caption),
-                    ],
-                  ),
-                ),
-                IconButton(
-                  onPressed: () => Navigator.pop(context),
-                  icon: const Icon(
-                    Icons.close_rounded,
-                    color: AppColors.textMuted,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 14),
-            TextField(
-              controller: _ctrl,
-              maxLines: 5,
-              minLines: 3,
-              style: T.b1.copyWith(color: AppColors.textDark),
-              decoration: InputDecoration(
-                hintText: "What's on your mind?",
-                hintStyle: T.b2.copyWith(color: AppColors.textHint),
-                filled: true,
-                fillColor: AppColors.inputFill,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: const BorderSide(color: AppColors.border),
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: const BorderSide(color: AppColors.border),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: const BorderSide(
-                    color: AppColors.primary,
-                    width: 1.5,
-                  ),
-                ),
-                contentPadding: const EdgeInsets.all(14),
-              ),
-            ),
-            if (_image != null) ...[
-              const SizedBox(height: 10),
-              Stack(
+              Row(
                 children: [
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(10),
-                    child: Image.file(
-                      _image!,
-                      height: 160,
-                      width: double.infinity,
-                      fit: BoxFit.cover,
+                  AvatarWidget(
+                    initials: widget.me.initials,
+                    color: widget.me.color,
+                    size: 40,
+                    imageUrl: widget.me.avatarUrl,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(widget.me.name, style: T.t2),
+                        Text(widget.me.batch, style: T.caption),
+                      ],
                     ),
                   ),
-                  Positioned(
-                    top: 6,
-                    right: 6,
-                    child: GestureDetector(
-                      onTap: () => setState(() => _image = null),
-                      child: Container(
-                        width: 26,
-                        height: 26,
-                        decoration: const BoxDecoration(
-                          color: Colors.black54,
-                          shape: BoxShape.circle,
-                        ),
-                        child: const Icon(
-                          Icons.close,
-                          color: Colors.white,
-                          size: 16,
+                  IconButton(
+                    onPressed: () => Navigator.pop(context),
+                    icon: const Icon(
+                      Icons.close_rounded,
+                      color: AppColors.textMuted,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              TextField(
+                controller: _ctrl,
+                maxLines: 5,
+                minLines: 3,
+                style: T.b1.copyWith(color: AppColors.textDark),
+                decoration: InputDecoration(
+                  hintText: "What's on your mind?",
+                  hintStyle: T.b2.copyWith(color: AppColors.textHint),
+                  filled: true,
+                  fillColor: AppColors.inputFill,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: const BorderSide(color: AppColors.border),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: const BorderSide(color: AppColors.border),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: const BorderSide(
+                      color: AppColors.primary,
+                      width: 1.5,
+                    ),
+                  ),
+                  contentPadding: const EdgeInsets.all(14),
+                ),
+              ),
+              if (_image != null) ...[
+                const SizedBox(height: 10),
+                Stack(
+                  children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(10),
+                      child: Image.file(
+                        _image!,
+                        height: 160,
+                        width: double.infinity,
+                        fit: BoxFit.cover,
+                      ),
+                    ),
+                    Positioned(
+                      top: 6,
+                      right: 6,
+                      child: GestureDetector(
+                        onTap: () => setState(() => _image = null),
+                        child: Container(
+                          width: 26,
+                          height: 26,
+                          decoration: const BoxDecoration(
+                            color: Colors.black54,
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(
+                            Icons.close,
+                            color: Colors.white,
+                            size: 16,
+                          ),
                         ),
                       ),
+                    ),
+                  ],
+                ),
+              ],
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  OutlinedButton.icon(
+                    onPressed: _pickImage,
+                    icon: const Icon(Icons.image_rounded, size: 18),
+                    label: const Text('Photo'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: AppColors.primary,
+                      side: const BorderSide(color: AppColors.border),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 8,
+                      ),
+                    ),
+                  ),
+                  const Spacer(),
+                  Flexible(
+                    child: AppButton(
+                      label: 'Post',
+                      onPressed: _submit,
+                      loading: _loading,
                     ),
                   ),
                 ],
               ),
             ],
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                OutlinedButton.icon(
-                  onPressed: _pickImage,
-                  icon: const Icon(Icons.image_rounded, size: 18),
-                  label: const Text('Photo'),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: AppColors.primary,
-                    side: const BorderSide(color: AppColors.border),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 8,
-                    ),
-                  ),
-                ),
-                const Spacer(),
-                Flexible(
-                  child: AppButton(
-                    label: 'Post',
-                    onPressed: _submit,
-                    loading: _loading,
-                  ),
-                ),
-              ],
-            ),
-          ],
+          ),
         ),
       ),
-    ),
-  );
+    );
   }
 }
 
@@ -677,54 +680,62 @@ class _LikersSheet extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-        Row(
-          children: [
-            Text('Liked by', style: T.h3),
-            const Spacer(),
-            IconButton(
-              onPressed: () => Navigator.pop(context),
-              icon: const Icon(Icons.close_rounded, color: AppColors.textMuted),
-            ),
-          ],
-        ),
-        const Divider(),
-        ...likers.map((l) {
-          final p = l['profiles'] as Map<String, dynamic>? ?? {};
-          final name = (p['name'] as String?) ?? 'Unknown';
-          final batch = (p['batch'] as String?) ?? '';
-          final avatar = p['avatar_url'] as String?;
-          final ci = (p['color_index'] as int?) ?? 3;
-          final uid = p['id'] as String? ?? '';
-          final initials = name.split(' ').length >= 2
-              ? '${name.split(' ')[0][0]}${name.split(' ')[1][0]}'.toUpperCase()
-              : name.substring(0, name.length.clamp(0, 2)).toUpperCase();
-          return ListTile(
-            leading: AvatarWidget(
-              initials: initials,
-              color: AppColors.avatarColors[ci % AppColors.avatarColors.length],
-              size: 40,
-              imageUrl: avatar,
-            ),
-            title: GestureDetector(
-              onTap: () {
-                if (uid.isEmpty) return;
-                Navigator.pop(context);
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => AlumniProfileScreen(userId: uid),
-                  ),
-                );
-              },
-              child: Text(name, style: T.t2.copyWith(color: AppColors.primary)),
-            ),
-            subtitle: Text(batch, style: T.caption),
-          );
-        }),
-      ],
+          Row(
+            children: [
+              Text('Liked by', style: T.h3),
+              const Spacer(),
+              IconButton(
+                onPressed: () => Navigator.pop(context),
+                icon: const Icon(
+                  Icons.close_rounded,
+                  color: AppColors.textMuted,
+                ),
+              ),
+            ],
+          ),
+          const Divider(),
+          ...likers.map((l) {
+            final p = l['profiles'] as Map<String, dynamic>? ?? {};
+            final name = (p['name'] as String?) ?? 'Unknown';
+            final batch = (p['batch'] as String?) ?? '';
+            final avatar = p['avatar_url'] as String?;
+            final ci = (p['color_index'] as int?) ?? 3;
+            final uid = p['id'] as String? ?? '';
+            final initials = name.split(' ').length >= 2
+                ? '${name.split(' ')[0][0]}${name.split(' ')[1][0]}'
+                      .toUpperCase()
+                : name.substring(0, name.length.clamp(0, 2)).toUpperCase();
+            return ListTile(
+              leading: AvatarWidget(
+                initials: initials,
+                color:
+                    AppColors.avatarColors[ci % AppColors.avatarColors.length],
+                size: 40,
+                imageUrl: avatar,
+              ),
+              title: GestureDetector(
+                onTap: () {
+                  if (uid.isEmpty) return;
+                  Navigator.pop(context);
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => AlumniProfileScreen(userId: uid),
+                    ),
+                  );
+                },
+                child: Text(
+                  name,
+                  style: T.t2.copyWith(color: AppColors.primary),
+                ),
+              ),
+              subtitle: Text(batch, style: T.caption),
+            );
+          }),
+        ],
+      ),
     ),
-  ),
-);
+  );
 }
 
 // ── Comments Sheet ────────────────────────────────────────────────
@@ -732,10 +743,7 @@ class _LikersSheet extends StatelessWidget {
 class _CommentsSheet extends ConsumerStatefulWidget {
   final PostModel post;
   final UserModel me;
-  const _CommentsSheet({
-    required this.post,
-    required this.me,
-  });
+  const _CommentsSheet({required this.post, required this.me});
 
   @override
   ConsumerState<_CommentsSheet> createState() => _CommentsSheetState();
@@ -794,9 +802,7 @@ class _CommentsSheetState extends ConsumerState<_CommentsSheet> {
     );
 
     return Padding(
-      padding: EdgeInsets.only(
-        bottom: viewInsetsBottom,
-      ),
+      padding: EdgeInsets.only(bottom: viewInsetsBottom),
       child: Container(
         height: sheetHeight,
         padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -952,11 +958,15 @@ class _CommentsSheetState extends ConsumerState<_CommentsSheet> {
                           ),
                           border: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(20),
-                            borderSide: const BorderSide(color: AppColors.border),
+                            borderSide: const BorderSide(
+                              color: AppColors.border,
+                            ),
                           ),
                           enabledBorder: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(20),
-                            borderSide: const BorderSide(color: AppColors.border),
+                            borderSide: const BorderSide(
+                              color: AppColors.border,
+                            ),
                           ),
                           focusedBorder: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(20),

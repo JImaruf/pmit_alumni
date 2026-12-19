@@ -14,7 +14,10 @@ class DashboardScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final me = ref.watch(meProvider)!;
+    final me = ref.watch(meProvider);
+    if (me == null) {
+      return const Center(child: CircularProgressIndicator());
+    }
     final alumniAsync = ref.watch(alumniListProvider(me.id));
 
     return SafeArea(

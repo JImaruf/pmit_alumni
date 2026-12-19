@@ -18,13 +18,18 @@ class EventDetailsScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final me = ref.watch(meProvider)!;
+    final me = ref.watch(meProvider);
+    if (me == null) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
     final eventsAsync = ref.watch(eventsStreamProvider);
     final myRegsAsync = ref.watch(myEventRegistrationsProvider(me.id));
 
-    final event = (eventsAsync.valueOrNull ?? [])
-        .cast<EventModel?>()
-        .firstWhere((e) => e!.id == initialEvent.id, orElse: () => null) ??
+    final event =
+        (eventsAsync.valueOrNull ?? []).cast<EventModel?>().firstWhere(
+          (e) => e!.id == initialEvent.id,
+          orElse: () => null,
+        ) ??
         initialEvent;
 
     final myRegistration = (myRegsAsync.valueOrNull ?? [])
@@ -108,10 +113,7 @@ class EventDetailsScreen extends ConsumerWidget {
                     ],
                   ),
                   const SizedBox(height: 12),
-                  Text(
-                    event.title,
-                    style: T.h2.copyWith(color: Colors.white),
-                  ),
+                  Text(event.title, style: T.h2.copyWith(color: Colors.white)),
                   const SizedBox(height: 8),
                   Row(
                     children: [
@@ -166,10 +168,7 @@ class EventDetailsScreen extends ConsumerWidget {
                 icon: Icons.description_outlined,
                 title: 'About This Event',
                 children: [
-                  Text(
-                    event.description,
-                    style: T.b2.copyWith(height: 1.5),
-                  ),
+                  Text(event.description, style: T.b2.copyWith(height: 1.5)),
                 ],
               ),
               const SizedBox(height: 14),
@@ -187,8 +186,9 @@ class EventDetailsScreen extends ConsumerWidget {
                   value: event.isAllBatches
                       ? 'All PMIT Batches'
                       : event.allowedBatches.join(', '),
-                  highlightColor:
-                      isEligible ? Colors.green.shade700 : AppColors.error,
+                  highlightColor: isEligible
+                      ? Colors.green.shade700
+                      : AppColors.error,
                 ),
                 if (!isEligible) ...[
                   const SizedBox(height: 8),
@@ -242,7 +242,7 @@ class EventDetailsScreen extends ConsumerWidget {
                   value: !event.allowGuests
                       ? 'Guests not allowed'
                       : 'Up to ${event.maxGuests} ${event.maxGuests == 1 ? 'guest' : 'guests'}'
-                          '${event.guestFee > 0 ? " (${event.guestFee.toStringAsFixed(0)} BDT/guest)" : " (Free)"}',
+                            '${event.guestFee > 0 ? " (${event.guestFee.toStringAsFixed(0)} BDT/guest)" : " (Free)"}',
                 ),
                 if (event.allowGuests && event.freeGuestAgeLimit != null)
                   _InfoRow(
@@ -281,7 +281,9 @@ class EventDetailsScreen extends ConsumerWidget {
                         Expanded(
                           child: Text(
                             'bKash Number: ${event.bkashNumber}',
-                            style: T.t2.copyWith(color: const Color(0xFF880E4F)),
+                            style: T.t2.copyWith(
+                              color: const Color(0xFF880E4F),
+                            ),
                           ),
                         ),
                         IconButton(
@@ -393,10 +395,7 @@ class _MyRegistrationCard extends StatelessWidget {
   final EventModel event;
   final EventRegistration registration;
 
-  const _MyRegistrationCard({
-    required this.event,
-    required this.registration,
-  });
+  const _MyRegistrationCard({required this.event, required this.registration});
 
   @override
   Widget build(BuildContext context) {
@@ -417,8 +416,7 @@ class _MyRegistrationCard extends StatelessWidget {
         statusColor = Colors.green.shade700;
         statusIcon = Icons.verified_rounded;
         statusTitle = 'Payment Verified';
-        statusSubtitle =
-            'Admin verified your bKash payment. You are all set!';
+        statusSubtitle = 'Admin verified your bKash payment. You are all set!';
         break;
       case 'rejected':
         statusColor = Colors.red.shade700;
@@ -441,7 +439,10 @@ class _MyRegistrationCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: AppColors.surface,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: statusColor.withValues(alpha: 0.5), width: 1.5),
+        border: Border.all(
+          color: statusColor.withValues(alpha: 0.5),
+          width: 1.5,
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -460,7 +461,10 @@ class _MyRegistrationCard extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(statusTitle, style: T.t2.copyWith(color: statusColor)),
+                      Text(
+                        statusTitle,
+                        style: T.t2.copyWith(color: statusColor),
+                      ),
                       const SizedBox(height: 2),
                       Text(statusSubtitle, style: T.caption),
                     ],
@@ -482,7 +486,10 @@ class _MyRegistrationCard extends StatelessWidget {
             _InfoRow(label: 'bKash TrxID', value: r.bkashTrxId!),
           if (r.guests.isNotEmpty) ...[
             const SizedBox(height: 6),
-            Text('Guests (${r.guests.length})', style: T.caption.copyWith(fontWeight: FontWeight.w700)),
+            Text(
+              'Guests (${r.guests.length})',
+              style: T.caption.copyWith(fontWeight: FontWeight.w700),
+            ),
             const SizedBox(height: 4),
             ...r.guests.map(
               (g) => Padding(
@@ -608,8 +615,9 @@ class _InfoRow extends StatelessWidget {
             value,
             style: T.b2.copyWith(
               color: highlightColor ?? AppColors.textDark,
-              fontWeight:
-                  highlightColor != null ? FontWeight.w700 : FontWeight.normal,
+              fontWeight: highlightColor != null
+                  ? FontWeight.w700
+                  : FontWeight.normal,
             ),
           ),
         ),

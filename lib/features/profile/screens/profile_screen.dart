@@ -113,7 +113,7 @@ class _State extends ConsumerState<ProfileScreen> {
             children: [
               Expanded(
                 child: ElevatedButton(
-                  onPressed: () => Navigator.pop(ctx, true),
+                  onPressed: () => Navigator.pop(ctx, false),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppColors.error,
                     foregroundColor: Colors.white,
@@ -125,13 +125,10 @@ class _State extends ConsumerState<ProfileScreen> {
                   child: const Text('Cancel'),
                 ),
               ),
-              SizedBox(width: 8),
+              const SizedBox(width: 8),
               Expanded(
                 child: ElevatedButton(
-                  onPressed: () async {
-                    await ref.read(authProvider.notifier).signOut();
-                    Navigator.pop(ctx, true);
-                  },
+                  onPressed: () => Navigator.pop(ctx, true),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppColors.primary,
                     foregroundColor: Colors.white,
@@ -148,6 +145,10 @@ class _State extends ConsumerState<ProfileScreen> {
         ],
       ),
     );
+
+    if (confirm != true || !mounted) return;
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    await ref.read(authProvider.notifier).signOut();
   }
 
   InputDecoration _dropDeco() => InputDecoration(
@@ -166,7 +167,10 @@ class _State extends ConsumerState<ProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final me = ref.watch(meProvider)!;
+    final me = ref.watch(meProvider);
+    if (me == null) {
+      return const Center(child: CircularProgressIndicator());
+    }
     final parsed = RollIdUtils.parse(_roll.text);
 
     return SafeArea(

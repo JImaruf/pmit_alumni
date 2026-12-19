@@ -95,6 +95,7 @@ class ChatReadNotifier extends StateNotifier<Map<String, DateTime>> {
       chatId,
       messageTime: messageTime,
     );
+    if (!mounted) return;
     final prev = state[chatId];
     if (prev == null || effective.isAfter(prev)) {
       state = {...state, chatId: effective};
@@ -284,6 +285,7 @@ class AdminUsersNotifier extends StateNotifier<AdminUsersPaginatedState> {
   }
 
   Future<void> refresh() async {
+    if (!mounted) return;
     state = AdminUsersPaginatedState(isLoading: true, query: state.query);
     await _load(page: 0, query: state.query);
   }
@@ -291,13 +293,16 @@ class AdminUsersNotifier extends StateNotifier<AdminUsersPaginatedState> {
   void search(String query) {
     _debounce?.cancel();
     _debounce = Timer(const Duration(milliseconds: 400), () {
+      if (!mounted) return;
       state = AdminUsersPaginatedState(isLoading: true, query: query);
       _load(page: 0, query: query);
     });
   }
 
   Future<void> loadMore() async {
-    if (state.isLoadingMore || !state.hasMore || state.isLoading) return;
+    if (!mounted || state.isLoadingMore || !state.hasMore || state.isLoading) {
+      return;
+    }
     state = state.copyWith(isLoadingMore: true);
     final nextPage = state.currentPage + 1;
     try {
@@ -306,6 +311,7 @@ class AdminUsersNotifier extends StateNotifier<AdminUsersPaginatedState> {
         pageSize: _pageSize,
         query: state.query.isEmpty ? null : state.query,
       );
+      if (!mounted) return;
       state = state.copyWith(
         items: [...state.items, ...items],
         hasMore: items.length == _pageSize,
@@ -313,13 +319,14 @@ class AdminUsersNotifier extends StateNotifier<AdminUsersPaginatedState> {
         currentPage: nextPage,
       );
     } catch (_) {
+      if (!mounted) return;
       state = state.copyWith(isLoadingMore: false);
     }
   }
 
   /// Removes a user from the local list immediately after deletion.
   void removeUser(String id) {
-    print("lskdjflksa");
+    if (!mounted) return;
     state = state.copyWith(
       items: state.items.where((u) => u.id != id).toList(),
     );
@@ -332,6 +339,7 @@ class AdminUsersNotifier extends StateNotifier<AdminUsersPaginatedState> {
         pageSize: _pageSize,
         query: query.isEmpty ? null : query,
       );
+      if (!mounted) return;
       state = AdminUsersPaginatedState(
         items: items,
         hasMore: items.length == _pageSize,
@@ -340,6 +348,7 @@ class AdminUsersNotifier extends StateNotifier<AdminUsersPaginatedState> {
         query: query,
       );
     } catch (e) {
+      if (!mounted) return;
       state = AdminUsersPaginatedState(
         isLoading: false,
         error: e.toString(),
@@ -411,6 +420,7 @@ class FeedNotifier extends StateNotifier<FeedPaginatedState> {
   }
 
   Future<void> refresh() async {
+    if (!mounted) return;
     state = FeedPaginatedState(isLoading: true, query: state.query);
     await _load(page: 0, query: state.query);
   }
@@ -418,13 +428,16 @@ class FeedNotifier extends StateNotifier<FeedPaginatedState> {
   void search(String query) {
     _debounce?.cancel();
     _debounce = Timer(const Duration(milliseconds: 400), () {
+      if (!mounted) return;
       state = FeedPaginatedState(isLoading: true, query: query);
       _load(page: 0, query: query);
     });
   }
 
   Future<void> loadMore() async {
-    if (state.isLoadingMore || !state.hasMore || state.isLoading) return;
+    if (!mounted || state.isLoadingMore || !state.hasMore || state.isLoading) {
+      return;
+    }
     state = state.copyWith(isLoadingMore: true);
     final nextPage = state.currentPage + 1;
     try {
@@ -434,6 +447,7 @@ class FeedNotifier extends StateNotifier<FeedPaginatedState> {
         pageSize: _pageSize,
         query: state.query.isEmpty ? null : state.query,
       );
+      if (!mounted) return;
       state = state.copyWith(
         items: [...state.items, ...items],
         hasMore: items.length == _pageSize,
@@ -441,6 +455,7 @@ class FeedNotifier extends StateNotifier<FeedPaginatedState> {
         currentPage: nextPage,
       );
     } catch (_) {
+      if (!mounted) return;
       state = state.copyWith(isLoadingMore: false);
     }
   }
@@ -491,6 +506,7 @@ class FeedNotifier extends StateNotifier<FeedPaginatedState> {
         pageSize: _pageSize,
         query: query.isEmpty ? null : query,
       );
+      if (!mounted) return;
       state = FeedPaginatedState(
         items: items,
         hasMore: items.length == _pageSize,
@@ -499,6 +515,7 @@ class FeedNotifier extends StateNotifier<FeedPaginatedState> {
         query: query,
       );
     } catch (e) {
+      if (!mounted) return;
       state = FeedPaginatedState(
         isLoading: false,
         error: e.toString(),
