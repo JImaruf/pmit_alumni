@@ -420,3 +420,31 @@ class _State extends ConsumerState<ProfileScreen> {
     );
   }
 }
+
+/// Standalone page wrapper around [ProfileScreen] with an AppBar for back navigation.
+class MyProfileScreen extends StatelessWidget {
+  const MyProfileScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        backgroundColor: AppColors.surface,
+        leading: IconButton(
+          icon: const Icon(
+            Icons.arrow_back_ios_rounded,
+            color: AppColors.primary,
+            size: 20,
+          ),
+          onPressed: () => Navigator.pop(context),
+        ),
+        title: Text('My Profile', style: T.h3),
+        bottom: const PreferredSize(
+          preferredSize: Size.fromHeight(1),
+          child: Divider(height: 1),
+        ),
+      ),
+      body: const ProfileScreen(),
+    );
+  }
+}

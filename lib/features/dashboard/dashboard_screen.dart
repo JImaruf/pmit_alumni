@@ -5,6 +5,7 @@ import 'package:pmit_alumni/core/theme/app_text_styles.dart';
 import 'package:pmit_alumni/data/models/user_model.dart';
 import 'package:pmit_alumni/data/providers/providers.dart';
 import 'package:pmit_alumni/widgets/common_widgets.dart';
+import 'package:pmit_alumni/features/profile/screens/profile_screen.dart';
 import 'package:pmit_alumni/features/search/alumni_profile_screen.dart';
 
 class DashboardScreen extends ConsumerWidget {
@@ -59,7 +60,12 @@ class DashboardScreen extends ConsumerWidget {
                       ),
                       const Spacer(),
                       InkWell(
-                        onTap: () => onNavigate(5),
+                        onTap: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => const MyProfileScreen(),
+                          ),
+                        ),
                         child: AvatarWidget(
                           initials: me.initials,
                           color: me.color,

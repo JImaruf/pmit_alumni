@@ -7,7 +7,7 @@ import 'features/search/search_screen.dart';
 import 'features/companies/companies_screen.dart';
 import 'features/feed/screens/feed_screen.dart';
 import 'features/chat/screens/chat_list_screen.dart';
-import 'features/profile/screens/profile_screen.dart';
+import 'features/events/events_screen.dart';
 
 class HomeShell extends ConsumerStatefulWidget {
   const HomeShell({super.key});
@@ -25,7 +25,7 @@ class _State extends ConsumerState<HomeShell> {
     (icon: Icons.business_outlined,           active: Icons.business_rounded,           label: 'Work'),
     (icon: Icons.dynamic_feed_outlined,       active: Icons.dynamic_feed_rounded,       label: 'Feed'),
     (icon: Icons.chat_bubble_outline_rounded, active: Icons.chat_bubble_rounded,        label: 'Chat'),
-    (icon: Icons.person_outline_rounded,      active: Icons.person_rounded,             label: 'Profile'),
+    (icon: Icons.event_outlined,              active: Icons.event_rounded,              label: 'Events'),
   ];
 
   @override
@@ -36,7 +36,7 @@ class _State extends ConsumerState<HomeShell> {
       CompaniesScreen(onNavigate: _go),
       const FeedScreen(),
       const ChatListScreen(),
-      const ProfileScreen(),
+      const EventsScreen(),
     ];
 
     return Scaffold(

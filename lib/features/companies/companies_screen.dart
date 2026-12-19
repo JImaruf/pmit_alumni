@@ -257,40 +257,13 @@ class _State extends ConsumerState<CompaniesScreen> {
                                         child: GestureDetector(
                                           onTap: () {
                                             if (a.id == me.id) {
-                                              if (widget.onNavigate != null) {
-                                                widget.onNavigate!(5);
-                                              } else {
-                                                Navigator.push(
-                                                  context,
-                                                  MaterialPageRoute(
-                                                    builder: (_) => Scaffold(
-                                                      appBar: AppBar(
-                                                        backgroundColor:
-                                                            AppColors.surface,
-                                                        leading: IconButton(
-                                                          icon: const Icon(
-                                                            Icons
-                                                                .arrow_back_ios_rounded,
-                                                            color: AppColors
-                                                                .primary,
-                                                            size: 20,
-                                                          ),
-                                                          onPressed: () =>
-                                                              Navigator.pop(
-                                                                context,
-                                                              ),
-                                                        ),
-                                                        title: Text(
-                                                          'My Profile',
-                                                          style: T.h3,
-                                                        ),
-                                                      ),
-                                                      body:
-                                                          const ProfileScreen(),
-                                                    ),
-                                                  ),
-                                                );
-                                              }
+                                              Navigator.push(
+                                                context,
+                                                MaterialPageRoute(
+                                                  builder: (_) =>
+                                                      const MyProfileScreen(),
+                                                ),
+                                              );
                                               return;
                                             }
                                             Navigator.push(

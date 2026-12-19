@@ -6,6 +6,7 @@ import '../../data/providers/providers.dart';
 import 'admin_pending_screen.dart';
 import 'admin_users_screen.dart';
 import 'admin_feed_screen.dart';
+import 'events/admin_events_screen.dart';
 
 class AdminShell extends ConsumerStatefulWidget {
   const AdminShell({super.key});
@@ -20,6 +21,7 @@ class _AdminShellState extends ConsumerState<AdminShell> {
     (icon: Icons.pending_actions_outlined, active: Icons.pending_actions_rounded,   label: 'Approvals'),
     (icon: Icons.people_outline_rounded,   active: Icons.people_rounded,            label: 'Users'),
     (icon: Icons.dynamic_feed_outlined,    active: Icons.dynamic_feed_rounded,      label: 'Feed'),
+    (icon: Icons.event_outlined,           active: Icons.event_rounded,             label: 'Events'),
   ];
 
   Future<void> _signOut() async {
@@ -59,6 +61,7 @@ class _AdminShellState extends ConsumerState<AdminShell> {
       AdminPendingScreen(),
       AdminUsersScreen(),
       AdminFeedScreen(),
+      AdminEventsScreen(),
     ];
 
     return Scaffold(

@@ -6,11 +6,13 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:pmit_alumni/core/services/chat_read_service.dart';
 import 'package:pmit_alumni/core/services/session_service.dart';
 import 'package:pmit_alumni/core/utils/toast_utils.dart';
+import 'package:pmit_alumni/data/models/event_model.dart';
 import 'package:pmit_alumni/data/models/message_model.dart';
 import 'package:pmit_alumni/data/models/post_model.dart';
 import 'package:pmit_alumni/data/models/user_model.dart';
 import 'package:pmit_alumni/data/repositories/auth_repository.dart';
 import 'package:pmit_alumni/data/repositories/chat_repository.dart';
+import 'package:pmit_alumni/data/repositories/event_repository.dart';
 import 'package:pmit_alumni/data/repositories/post_repository.dart';
 import 'package:pmit_alumni/data/repositories/user_repository.dart';
 
@@ -20,6 +22,7 @@ final authRepoProvider = Provider((_) => AuthRepository());
 final userRepoProvider = Provider((_) => UserRepository());
 final postRepoProvider = Provider((_) => PostRepository());
 final chatRepoProvider = Provider((_) => ChatRepository());
+final eventRepoProvider = Provider((_) => EventRepository());
 
 // ── Current user (in-memory) ──────────────────────────────────────
 
@@ -42,6 +45,28 @@ final authStateProvider = StreamProvider<AuthState>(
 final commentsProvider =
     StreamProvider.autoDispose.family<List<CommentModel>, String>(
   (ref, postId) => ref.read(postRepoProvider).streamComments(postId),
+);
+
+// ── Events & Registrations streams ────────────────────────────────
+
+final eventsStreamProvider = StreamProvider<List<EventModel>>(
+  (ref) => ref.read(eventRepoProvider).streamEvents(),
+);
+
+final myEventRegistrationsProvider =
+    StreamProvider.family<List<EventRegistration>, String>(
+  (ref, uid) => ref.read(eventRepoProvider).streamMyRegistrations(uid),
+);
+
+final eventRegistrationsProvider =
+    StreamProvider.family<List<EventRegistration>, String>(
+  (ref, eventId) =>
+      ref.read(eventRepoProvider).streamEventRegistrations(eventId),
+);
+
+final allEventRegistrationsAdminProvider =
+    StreamProvider<List<EventRegistration>>(
+  (ref) => ref.read(eventRepoProvider).streamAllRegistrationsAdmin(),
 );
 
 // ── Messages stream ───────────────────────────────────────────────
