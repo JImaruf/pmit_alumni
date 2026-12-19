@@ -1,3 +1,6 @@
+# Local Supabase secrets
+lib/core/config/env_config.dart
+
 # Miscellaneous
 *.class
 *.log

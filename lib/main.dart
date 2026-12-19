@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive_flutter/hive_flutter.dart';
+import 'package:pmit_alumni/core/config/env_config.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'core/services/chat_read_service.dart';
@@ -11,13 +12,8 @@ import 'features/admin/admin_shell.dart';
 import 'features/auth/screens/login_screen.dart';
 import 'home_shell.dart';
 
-// ─────────────────────────────────────────────────────────────────
-// 🔑  Replace these with your actual Supabase project credentials
-//     Dashboard → Project Settings → API
-// ─────────────────────────────────────────────────────────────────
-const _supabaseUrl = 'https://byfgvepdypazdejhbrcu.supabase.co';
-const _supabaseAnon =
-    'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJ5Zmd2ZXBkeXBhemRlamhicmN1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzY1NTgzODIsImV4cCI6MjA5MjEzNDM4Mn0.8NhBhgQnbpZ-0WLoJvF8Su7Uni0rU_PPCqBKxk1Qjuk';
+const _supabaseUrl = EnvConfig.supabaseUrl;
+const _supabaseAnon = EnvConfig.supabaseAnonKey;
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
