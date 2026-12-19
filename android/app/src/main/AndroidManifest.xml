@@ -3,7 +3,7 @@
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"/>
     <uses-permission android:name="android.permission.CAMERA"/>
     <application
-        android:label="pmit_alumni"
+        android:label="PMIT Alumni"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity
